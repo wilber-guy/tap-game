@@ -1,6 +1,6 @@
 # Word Tap
 
-A daily category game: a 5 x 5 grid of words sits under a category, and the player taps every word that fits before the bar runs out. Rules live in [docs/game-design.md](docs/game-design.md), which is the source of truth.
+A daily category game: a grid of words (3 x 7 by default) sits under a category, and the player taps every word that fits before the bar runs out. Rules live in [docs/game-design.md](docs/game-design.md), which is the source of truth.
 
 ## Stack
 
@@ -32,11 +32,15 @@ Taps are judged in the browser so they feel instant (each puzzle ships its fit s
 | --- | --- |
 | `DATABASE_URL` | Pooled Postgres URL |
 | `DATABASE_URL_UNPOOLED` | Direct URL for migrations (optional) |
-| `ADMIN_PASSWORD` | Opens `/admin` and the game |
+| `ADMIN_PASSWORD` | Opens `/admin` |
 | `ANTHROPIC_API_KEY` | AI puzzle drafting |
 | `SEED_TEST_PUZZLES` | Set to `0` to skip seeding the test puzzles into an empty database |
 
-A hosted deployment with no `ADMIN_PASSWORD` stays locked. Locally with no passwords set, everything is open.
+The game is open to anyone with the link. A hosted deployment with no `ADMIN_PASSWORD` keeps `/admin` locked; locally with no password set, admin is open.
+
+## Contributing
+
+Work on a feature branch cut from `main` and open a pull request into `main`. Never push to `main` directly. See [CLAUDE.md](CLAUDE.md).
 
 ## Local development
 
