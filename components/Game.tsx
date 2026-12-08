@@ -8,6 +8,7 @@ import { getName, getPlayerId, loadPlayed, savePlayed, setName as storeName, typ
 import Leaderboard from "./Leaderboard";
 import Countdown from "./Countdown";
 import FitWord from "./FitWord";
+import HowToPlay from "./HowToPlay";
 
 interface Props {
   puzzleId: number;
@@ -244,20 +245,22 @@ export default function Game(props: Props) {
   );
 }
 
-function rulesText(s: GameplaySettings, rounds: number) {
-  return [
-    `Each round shows a category. Tap every word on the board that fits it before the ${s.round_duration_s}-second bar runs out.`,
-    `A correct tap scores ${s.points_correct} points, plus up to ${s.speed_bonus_max} more the earlier you tap. Correct taps in a row build a streak multiplier up to x${s.streak_max.toFixed(1)}.`,
-    `A wrong tap costs ${Math.abs(s.points_incorrect)} points and resets your streak. Matching words you leave alone cost nothing.`,
-    `Tap every match in a round to clear it early for a ${s.round_clear_bonus}-point bonus.`,
-    s.tile_lifespan_s > 0 ? "Words fade as they age and drop off the board, so new ones keep coming." : "",
-    `There are ${rounds} rounds. Your first play of each puzzle counts for the leaderboard.`,
-  ].filter(Boolean);
-}
-
 function ReadyScreen(props: Props & { previous: PlayedSummary | null; onStart: () => void }) {
   const [name, setNameState] = useState("");
-  useEffect(() => setNameState(getName() ?? ""), []);
+  const [help, setHelp] = useState(false);
+  useEffect(() => {
+    setNameState(getName() ?? "");
+    // Show how to play once, on a player's first visit.
+    try {
+      if (!localStorage.getItem("wordtap_seen_howto")) setHelp(true);
+    } catch {}
+  }, []);
+  const closeHelp = useCallback(() => {
+    setHelp(false);
+    try {
+      localStorage.setItem("wordtap_seen_howto", "1");
+    } catch {}
+  }, []);
   return (
     <div className="card-screen">
       <div className="card">
@@ -265,11 +268,7 @@ function ReadyScreen(props: Props & { previous: PlayedSummary | null; onStart: (
           {props.isToday ? "Today's puzzle" : "Puzzle"} · {props.dayLabel}
         </p>
         <h1 className="title">Word Tap</h1>
-        <ul className="rules">
-          {rulesText(props.settings, props.content.rounds.length).map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-        </ul>
+        <p className="lede">Tap the words that fit the category before time runs out.</p>
         {props.previous && (
           <p className="muted">
             You scored <strong>{props.previous.score}</strong> on this puzzle. Playing again is practice and won&apos;t be ranked.
@@ -290,11 +289,17 @@ function ReadyScreen(props: Props & { previous: PlayedSummary | null; onStart: (
         <button className="primary" onClick={props.onStart}>
           {props.previous ? "Play again" : "Start"}
         </button>
-        <a className="quiet-link" href="/archive">
-          Past puzzles
-        </a>
+        <div className="ready-links">
+          <button type="button" className="link-button" onClick={() => setHelp(true)}>
+            How to play
+          </button>
+          <a className="quiet-link" href="/archive">
+            Past puzzles
+          </a>
+        </div>
       </div>
       {props.previous && <Leaderboard puzzleId={props.puzzleId} />}
+      {help && <HowToPlay settings={props.settings} rounds={props.content.rounds.length} onClose={closeHelp} />}
     </div>
   );
 }
@@ -318,7 +323,11 @@ function EndScreen(props: Props & { game: EngineGame; result: { ranked: boolean;
           <Stat n={st.wrongTaps} label="wrong" />
           <Stat n={st.bestStreak} label="best streak" />
         </div>
-        {!props.firstPlay && <p className="muted">Practice round: your first score on this puzzle is the one ranked.</p>}
+        {props.firstPlay ? (
+          <p className="muted">Your first play of each puzzle counts for the leaderboard. Replays are practice.</p>
+        ) : (
+          <p className="muted">Practice round: your first score on this puzzle is the one ranked.</p>
+        )}
         {props.isToday && (
           <p className="muted">
             Next puzzle in <Countdown />
