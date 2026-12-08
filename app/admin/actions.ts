@@ -79,7 +79,7 @@ export async function savePuzzleAction(id: number, content: PuzzleContent, meta:
   const v = await revalidate(clean);
   await db()
     .update(schema.puzzles)
-    .set({ content: clean, theme: meta.theme.trim(), notes: meta.notes, targetDate: meta.targetDate || null, problems: v.problems, warnings: v.warnings, updatedAt: sql`now()` })
+    .set({ content: clean, theme: meta.theme.trim(), notes: meta.notes, targetDate: meta.targetDate || null, problems: v.problems, warnings: v.warnings, updatedAt: sql`now()`, ...(p.source === "seed" ? { source: "manual" as const } : {}) })
     .where(eq(schema.puzzles.id, id));
   revalidatePath(`/admin/puzzles/${id}`);
   return { ok: true, message: v.problems.length ? `Saved, with ${v.problems.length} problem(s) to fix before it can be approved.` : "Saved. It passes every check.", ...v };

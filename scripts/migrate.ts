@@ -67,6 +67,27 @@ async function main() {
         await sql`insert into schedule (day, puzzle_id, filled_by) values (${s.date}, ${p.id}, 'admin') on conflict do nothing`;
       }
       console.log(`migrate: seeded ${SEED_PUZZLES.length} test puzzles.`);
+    } else {
+      // Keep untouched test puzzles in step with the seed file: a seed puzzle whose
+      // grid size or categories no longer match is laid out again. Puzzles edited
+      // in the admin panel switch to source "manual" and are left alone.
+      let n = 0;
+      for (const s of SEED_PUZZLES) {
+        const content = layoutPuzzle(parseSeed(s.text), DEFAULT_CREATION.grid_rows, DEFAULT_CREATION.grid_cols, s.date);
+        const shape = (c: { rows: number; cols: number; rounds: { category: string }[] }) =>
+          `${c.rows}x${c.cols}:${c.rounds.map((r) => r.category).join("|")}`;
+        const rows = await sql`select id, content from puzzles where source = 'seed' and target_date = ${s.date}`;
+        for (const r of rows) {
+          if (shape(r.content) === shape(content)) continue;
+          const v = validatePuzzle(content, DEFAULT_GAMEPLAY, DEFAULT_CREATION);
+          await sql`
+            update puzzles set theme = ${s.theme}, content = ${JSON.stringify(content)}::jsonb,
+              problems = ${JSON.stringify(v.problems)}::jsonb, warnings = ${JSON.stringify(v.warnings)}::jsonb, updated_at = now()
+            where id = ${r.id}`;
+          n++;
+        }
+      }
+      if (n) console.log(`migrate: refreshed ${n} test puzzle(s) from the seed file.`);
     }
   }
   await sql.end();
