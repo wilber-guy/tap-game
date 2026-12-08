@@ -1,7 +1,6 @@
 import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
-import { betaPasswordOn } from "./settings.ts";
 
 export type Scope = "beta" | "admin";
 export type GateStatus = "allowed" | "needs-password" | "not-configured";
@@ -42,14 +41,9 @@ export async function isAdmin(): Promise<boolean> {
   return (await adminStatus()) === "allowed";
 }
 
+/** The game is open to anyone with the link; only /admin has a password. */
 export async function playStatus(): Promise<GateStatus> {
-  if (await isAdmin()) return "allowed";
-  if (!(await betaPasswordOn())) return "allowed";
-  if (!passwordFor("beta")) {
-    if (!hosted()) return "allowed";
-    return passwordFor("admin") ? "needs-password" : "not-configured";
-  }
-  return (await hasCookie("beta")) ? "allowed" : "needs-password";
+  return "allowed";
 }
 
 export async function requireAdmin() {

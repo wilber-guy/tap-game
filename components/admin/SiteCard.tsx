@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { saveSiteAction } from "@/app/admin/actions";
 import { DRAFT_EFFORTS, DRAFT_MODELS, type SiteSettings } from "@/lib/settings-defs";
 
-export default function SiteCard({ saved, betaPasswordSet, apiKeySet }: { saved: SiteSettings; betaPasswordSet: boolean; apiKeySet: boolean }) {
+export default function SiteCard({ saved, apiKeySet }: { saved: SiteSettings; apiKeySet: boolean }) {
   const [draft, setDraft] = useState(saved);
   const [base, setBase] = useState(saved);
   const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
@@ -17,22 +17,6 @@ export default function SiteCard({ saved, betaPasswordSet, apiKeySet }: { saved:
   return (
     <section className="acard">
       <h2>Site</h2>
-      <div className="setting-row">
-        <span className="key">Beta password</span>
-        <div className="seg">
-          {[true, false].map((b) => (
-            <button type="button" key={String(b)} aria-pressed={draft.beta_password_on === b} onClick={() => set("beta_password_on", b)}>
-              {b ? "On" : "Off"}
-            </button>
-          ))}
-        </div>
-        <span className="help">
-          {draft.beta_password_on ? "Players enter the beta password before they play." : "Anyone with the link can play."}
-          {draft.beta_password_on && !betaPasswordSet && (
-            <span className="bad"> No BETA_PASSWORD is set, so only the admin password opens the game. Add it in the hosting settings and redeploy.</span>
-          )}
-        </span>
-      </div>
       <div className="setting-row">
         <span className="key">Open puzzles</span>
         <div className="seg">

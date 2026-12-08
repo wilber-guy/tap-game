@@ -130,14 +130,12 @@ export function crossCheck(g: GameplaySettings, c: CreationSettings): string[] {
 
 // Site settings: toggles that are not game rules.
 export interface SiteSettings {
-  beta_password_on: boolean;
   open_puzzles: boolean;
   draft_model: string;
   draft_effort: "low" | "medium" | "high";
 }
 
 export const DEFAULT_SITE: SiteSettings = {
-  beta_password_on: true,
   open_puzzles: false,
   draft_model: "claude-opus-5-5",
   draft_effort: "medium",
@@ -149,7 +147,6 @@ export const DRAFT_EFFORTS = ["low", "medium", "high"] as const;
 export function parseSite(raw: unknown): SiteSettings {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   return {
-    beta_password_on: typeof o.beta_password_on === "boolean" ? o.beta_password_on : DEFAULT_SITE.beta_password_on,
     open_puzzles: typeof o.open_puzzles === "boolean" ? o.open_puzzles : DEFAULT_SITE.open_puzzles,
     draft_model: typeof o.draft_model === "string" && (DRAFT_MODELS as readonly string[]).includes(o.draft_model) ? o.draft_model : DEFAULT_SITE.draft_model,
     draft_effort: typeof o.draft_effort === "string" && (DRAFT_EFFORTS as readonly string[]).includes(o.draft_effort) ? (o.draft_effort as SiteSettings["draft_effort"]) : DEFAULT_SITE.draft_effort,

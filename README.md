@@ -33,7 +33,6 @@ Taps are judged in the browser so they feel instant (each puzzle ships its fit s
 | `DATABASE_URL` | Pooled Postgres URL |
 | `DATABASE_URL_UNPOOLED` | Direct URL for migrations (optional) |
 | `ADMIN_PASSWORD` | Opens `/admin` and the game |
-| `BETA_PASSWORD` | Opens the game for testers (can be switched off in admin Settings) |
 | `ANTHROPIC_API_KEY` | AI puzzle drafting |
 | `SEED_TEST_PUZZLES` | Set to `0` to skip seeding the test puzzles into an empty database |
 

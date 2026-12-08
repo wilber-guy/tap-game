@@ -30,15 +30,6 @@ export async function getSettings(): Promise<AllSettings> {
   };
 }
 
-/** Fail closed: the beta password stays on if settings cannot be read. */
-export async function betaPasswordOn(): Promise<boolean> {
-  try {
-    return (await getSettings()).site.beta_password_on;
-  } catch {
-    return true;
-  }
-}
-
 export async function saveSettings(key: "gameplay" | "creation" | "site", value: unknown) {
   await db()
     .insert(schema.settings)

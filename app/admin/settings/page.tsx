@@ -26,7 +26,7 @@ export default async function SettingsPage() {
           saved={s.gameplay as unknown as Record<string, unknown>}
         />
         <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
-          <SiteCard saved={s.site} betaPasswordSet={!!process.env.BETA_PASSWORD} apiKeySet={hasApiKey()} />
+          <SiteCard saved={s.site} apiKeySet={hasApiKey()} />
           <RulesCard
             which="creation"
             title="Puzzle creation"
