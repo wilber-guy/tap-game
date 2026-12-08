@@ -6,7 +6,7 @@ import { layoutPuzzle } from "../puzzles/layout.ts";
 import { parseSeed, SEED_PUZZLES } from "../puzzles/seed-data.ts";
 import { validatePuzzle } from "../puzzles/validate.ts";
 
-const puzzles = SEED_PUZZLES.map((s) => layoutPuzzle(parseSeed(s.text), 5, 5, s.date));
+const puzzles = SEED_PUZZLES.map((s) => layoutPuzzle(parseSeed(s.text), DEFAULT_CREATION.grid_rows, DEFAULT_CREATION.grid_cols, s.date));
 
 test("seed puzzles pass validation", () => {
   for (const p of puzzles) {
@@ -16,20 +16,21 @@ test("seed puzzles pass validation", () => {
 });
 
 test("layout is deterministic", () => {
-  const a = layoutPuzzle(parseSeed(SEED_PUZZLES[0].text), 5, 5, "x");
-  const b = layoutPuzzle(parseSeed(SEED_PUZZLES[0].text), 5, 5, "x");
+  const a = layoutPuzzle(parseSeed(SEED_PUZZLES[0].text), 4, 4, "x");
+  const b = layoutPuzzle(parseSeed(SEED_PUZZLES[0].text), 4, 4, "x");
   assert.deepEqual(a, b);
 });
 
 test("correct tap scores 100 + speed bonus and raises the streak", () => {
   const g = newGame(puzzles[1], DEFAULT_GAMEPLAY);
-  // Let round 0 run 3 s so the speed bonus is 50 * 12/15 = 40.
+  // Let round 0 run 3 s so the speed bonus is partly spent.
+  const dur = DEFAULT_GAMEPLAY.round_duration_s * 1000;
   while (g.state.roundElapsedMs < 3000) step(g);
   const i = g.state.slots.findIndex((x) => x.state === "live" && matches(g, x.wordId!, 0));
   assert.ok(i >= 0);
-  const left = 15000 - g.state.roundElapsedMs;
+  const left = dur - g.state.roundElapsedMs;
   tap(g, i);
-  assert.equal(g.state.score, Math.round(100 + 50 * (left / 15000)));
+  assert.equal(g.state.score, Math.round(100 + 50 * (left / dur)));
   assert.equal(g.state.multiplier, 1.1);
 });
 
@@ -80,9 +81,10 @@ test("idle game ends after all rounds with score 0", () => {
   const g = newGame(puzzles[0], DEFAULT_GAMEPLAY);
   while (g.state.phase !== "over") step(g);
   assert.equal(g.state.score, 0);
-  assert.equal(g.state.rounds.length, 10);
+  const R = puzzles[0].rounds.length;
+  assert.equal(g.state.rounds.length, R);
   const totalMs = g.state.tick * TICK_MS;
-  assert.ok(totalMs >= 10 * 15000, `game took ${totalMs} ms`);
+  assert.ok(totalMs >= R * DEFAULT_GAMEPLAY.round_duration_s * 1000, `game took ${totalMs} ms`);
 });
 
 test("tapping every match clears the round early with a bonus", () => {

@@ -7,6 +7,7 @@ import type { GameplaySettings } from "@/lib/settings-defs";
 import { getName, getPlayerId, loadPlayed, savePlayed, setName as storeName, type PlayedSummary } from "./storage";
 import Leaderboard from "./Leaderboard";
 import Countdown from "./Countdown";
+import FitWord from "./FitWord";
 
 interface Props {
   puzzleId: number;
@@ -211,7 +212,7 @@ export default function Game(props: Props) {
         <div className={`timer-fill ${warn ? "warn" : ""} ${warn && settings.timer_warning_pulse ? "pulse" : ""}`} style={{ transform: `scaleX(${frac})` }} />
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: `repeat(${content.cols}, 1fr)` }}>
+      <div className="grid" style={{ gridTemplateColumns: `repeat(${content.cols}, minmax(0, 1fr))` }}>
         {st.slots.map((x, i) => {
           const w = x.wordId !== null ? g.byId.get(x.wordId) : null;
           const pop = popups.filter((p) => p.slot === i);
@@ -227,7 +228,7 @@ export default function Game(props: Props) {
               disabled={x.state !== "live"}
               aria-label={w?.text ?? "empty"}
             >
-              {w && <span className={`word ${sizeClass(w.text)}`}>{w.text}</span>}
+              {w && <FitWord text={w.text} />}
               {pop.map((p) => (
                 <span key={p.id} className={`popup ${p.kind}`}>
                   {p.text}
@@ -241,12 +242,6 @@ export default function Game(props: Props) {
       {props.admin && <p className="admin-note">Admin playtest: not ranked.</p>}
     </div>
   );
-}
-
-function sizeClass(text: string) {
-  if (text.length > 11) return "xs";
-  if (text.length > 8) return "sm";
-  return "";
 }
 
 function rulesText(s: GameplaySettings, rounds: number) {

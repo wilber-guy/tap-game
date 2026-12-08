@@ -16,13 +16,13 @@ export interface SettingDef {
 }
 
 export const GAMEPLAY_DEFS = [
-  { key: "round_duration_s", group: "Round", kind: "int", default: 15, min: 5, max: 60, help: "Length of each round, unless the round carries its own" },
+  { key: "round_duration_s", group: "Round", kind: "int", default: 25, min: 5, max: 60, help: "Length of each round, unless the round carries its own" },
   { key: "timer_warning_s", group: "Round", kind: "int", default: 5, min: 0, max: 60, help: "Seconds left when the bar turns red" },
   { key: "timer_warning_pulse", group: "Round", kind: "bool", default: true, help: "Bar pulses while red" },
   { key: "round_intermission_ms", group: "Round", kind: "int", default: 1500, min: 0, max: 5000, step: 100, help: "Pause between rounds while the category swaps" },
   { key: "refill_mode", group: "Board", kind: "enum", default: "continuous", options: ["continuous", "per_round"], help: "Continuous: refills run straight through the deck, so fast players see more words. Per round: refills stay within the current round's words" },
   { key: "min_matches_at_round_start", group: "Board", kind: "int", default: 4, min: 1, max: 10, help: "Matching tiles guaranteed when a round begins (top-up floor)" },
-  { key: "min_live_tiles", group: "Board", kind: "int", default: 10, min: 0, max: 49, help: "Live-tile floor at round start; below it, with the deck spent, the game ends" },
+  { key: "min_live_tiles", group: "Board", kind: "int", default: 6, min: 0, max: 49, help: "Live-tile floor at round start; below it, with the deck spent, the game ends" },
   { key: "appear_ms", group: "Tiles", kind: "int", default: 250, min: 0, max: 1000, step: 50, help: "New-tile fade-in time" },
   { key: "correct_fade_ms", group: "Tiles", kind: "int", default: 400, min: 100, max: 2000, step: 50, help: "Fade-out after a correct tap" },
   { key: "incorrect_fade_ms", group: "Tiles", kind: "int", default: 1500, min: 200, max: 5000, step: 50, help: "Fade-out after a wrong tap" },
@@ -44,9 +44,9 @@ export const GAMEPLAY_DEFS = [
 ] as const satisfies readonly SettingDef[];
 
 export const CREATION_DEFS = [
-  { key: "grid_rows", group: "Structure", kind: "int", default: 5, min: 3, max: 7, help: "Rows in the grid" },
-  { key: "grid_cols", group: "Structure", kind: "int", default: 5, min: 3, max: 7, help: "Columns in the grid" },
-  { key: "rounds_per_puzzle", group: "Structure", kind: "int", default: 10, min: 1, max: 30, help: "Categories in a puzzle" },
+  { key: "grid_rows", group: "Structure", kind: "int", default: 4, min: 3, max: 8, help: "Rows in the grid" },
+  { key: "grid_cols", group: "Structure", kind: "int", default: 4, min: 3, max: 8, help: "Columns in the grid" },
+  { key: "rounds_per_puzzle", group: "Structure", kind: "int", default: 4, min: 1, max: 30, help: "Categories in a puzzle" },
   { key: "round_deck_size", group: "Structure", kind: "int", default: 12, min: 0, max: 40, help: "Deck words added per round" },
   { key: "matches_per_round", group: "Content", kind: "int", default: 8, min: 3, max: 25, help: "Minimum words that fit each category" },
   { key: "tricky_words_per_puzzle", group: "Content", kind: "int", default: 3, min: 0, max: 10, help: "Minimum two-meaning words that are correct for more than one category" },

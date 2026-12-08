@@ -57,7 +57,7 @@ async function main() {
     const [{ n }] = await sql`select count(*)::int as n from puzzles`;
     if (n === 0) {
       for (const s of SEED_PUZZLES) {
-        const content = layoutPuzzle(parseSeed(s.text), 5, 5, s.date);
+        const content = layoutPuzzle(parseSeed(s.text), DEFAULT_CREATION.grid_rows, DEFAULT_CREATION.grid_cols, s.date);
         const v = validatePuzzle(content, DEFAULT_GAMEPLAY, DEFAULT_CREATION);
         const [p] = await sql`
           insert into puzzles (status, target_date, theme, notes, source, content, problems, warnings)

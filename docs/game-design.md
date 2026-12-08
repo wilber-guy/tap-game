@@ -8,7 +8,7 @@
 
 ## Overview
 
-Word Tap is a daily category game: a 5 x 5 grid of words sits under a category ("Pet"), and the player taps every word that fits before a 15-second bar runs out. Then a new category appears ("Mammal") and the board keeps flowing: tapped words fade and refill, and untouched words slowly decay so the board never goes stale.
+Word Tap is a daily category game: a 4 x 4 grid of words sits under a category ("Pet"), and the player taps every word that fits before a 25-second bar runs out. Then a new category appears ("Mammal") and the board keeps flowing: tapped words fade and refill, and untouched words slowly decay so the board never goes stale.
 
 Design pillars:
 
@@ -36,7 +36,9 @@ Throughout every round, untouched tiles age and fade on their own and are replac
 
 ## Board and tiles
 
-Each of the 25 slots holds at most one tile, and every tile moves through the same states: it appears, lives, leaves by one of three exits, and its slot refills.
+Each of the 16 slots holds at most one tile, and every tile moves through the same states: it appears, lives, leaves by one of three exits, and its slot refills.
+
+A word always stays on one line. Long words shrink to fit their tile instead of wrapping. A 3-column by 8-row grid is under consideration as a phone-friendly alternative to 4 x 4.
 
 A wrong tap lingers almost four times longer than a correct one, so mistakes stay visible on the board.
 
@@ -67,12 +69,12 @@ A wrong tap lingers almost four times longer than a correct one, so mistakes sta
 
 ## Categories and timer
 
-Each puzzle has an ordered list of categories, one per round, and each round runs for `round_duration_s` (default 15 s) unless the player clears it early.
+Each puzzle has an ordered list of categories, one per round, and each round runs for `round_duration_s` (default 25 s) unless the player clears it early.
 
 ### Daily puzzle
 
 - There is one puzzle per calendar date. Today's puzzle is featured, and earlier dates stay playable from an archive.
-- A puzzle has `rounds_per_puzzle` rounds (default 10), set when it is created. A round may carry its own duration, so a hard category can get more time.
+- A puzzle has `rounds_per_puzzle` rounds (default 4), set when it is created. A round may carry its own duration, so a hard category can get more time.
 - Every date always has a puzzle. See Puzzle pipeline for how puzzles are made and what happens when none was approved.
 
 ### Timer bar
@@ -96,14 +98,14 @@ Every tap is either correct or wrong: correct when the word's fit score for the 
 
 The score never drops below 0. Matching words left untapped at the buzzer cost nothing. A word that fits several of the puzzle's categories is correct in any of their rounds, but can be scored only once.
 
-Worked example: a player on a x1.3 streak taps "cat" with 12 of 15 seconds left. Speed bonus = 50 x 12/15 = 40. Points = (100 + 40) x 1.3 = 182, and the streak rises to x1.4.
+Worked example: a player on a x1.3 streak taps "cat" with 20 of 25 seconds left. Speed bonus = 50 x 20/25 = 40. Points = (100 + 40) x 1.3 = 182, and the streak rises to x1.4.
 
 ## End conditions
 
 The game ends when the puzzle's last category finishes, or earlier if the board runs too thin to play.
 
 1. **Puzzle complete.** The final round's timer reaches zero, or the round is cleared. This is the normal ending.
-2. **Board too thin.** At a round start, after refills and top-up, the deck is spent and fewer than `min_live_tiles` tiles are live (default 10). Puzzle validation should make this rare.
+2. **Board too thin.** At a round start, after refills and top-up, the deck is spent and fewer than `min_live_tiles` tiles are live (default 6). Puzzle validation should make this rare.
 3. **Quit.** The player leaves. The score so far is saved, and the puzzle counts as played.
 
 The end screen shows the final score, rounds played out of the puzzle's total, correct and wrong taps, best streak, and each category with the words the player found and missed.
@@ -167,13 +169,13 @@ A change here applies to every puzzle the next time it is played, including arch
 
 | Group | Variable | Default | Range | Controls |
 | --- | --- | --- | --- | --- |
-| Round | `round_duration_s` | 15 | 5 to 60 | Length of each round, unless the round carries its own |
+| Round | `round_duration_s` | 25 | 5 to 60 | Length of each round, unless the round carries its own |
 | Round | `timer_warning_s` | 5 | 0 to round length | Seconds left when the bar turns red |
 | Round | `timer_warning_pulse` | on | on / off | Bar pulses while red |
 | Round | `round_intermission_ms` | 1500 | 0 to 5000 | Pause between rounds while the category swaps |
 | Board | `refill_mode` | continuous | continuous / per_round | Whether refills run straight through the deck (fast players see more words) or stay within the current round's words |
 | Board | `min_matches_at_round_start` | 4 | 1 to 10 | Matching tiles guaranteed when a round begins (top-up floor) |
-| Board | `min_live_tiles` | 10 | 0 to grid size | Live-tile floor at round start; below it, with the deck spent, the game ends |
+| Board | `min_live_tiles` | 6 | 0 to grid size | Live-tile floor at round start; below it, with the deck spent, the game ends |
 | Tiles | `appear_ms` | 250 | 0 to 1000 | New-tile fade-in time |
 | Tiles | `correct_fade_ms` | 400 | 100 to 2000 | Fade-out after a correct tap |
 | Tiles | `incorrect_fade_ms` | 1500 | 200 to 5000 | Fade-out after a wrong tap |
@@ -199,9 +201,9 @@ A change here affects puzzles created afterwards. Grid size and round count are 
 
 | Group | Variable | Default | Range | Controls |
 | --- | --- | --- | --- | --- |
-| Structure | `grid_rows` | 5 | 3 to 7 | Rows in the grid |
-| Structure | `grid_cols` | 5 | 3 to 7 | Columns in the grid |
-| Structure | `rounds_per_puzzle` | 10 | 1 to 30 | Categories in a puzzle |
+| Structure | `grid_rows` | 4 | 3 to 8 | Rows in the grid |
+| Structure | `grid_cols` | 4 | 3 to 8 | Columns in the grid |
+| Structure | `rounds_per_puzzle` | 4 | 1 to 30 | Categories in a puzzle |
 | Structure | `round_``deck``_size` | 12 | 0 to 40 | Deck words added per round |
 | Content | `matches_per_round` | 8 | 3 to 25 | Minimum words that fit each category |
 | Content | `tricky_words_per_puzzle` | 3 | 0 to 10 | Minimum two-meaning words that are correct for more than one category |

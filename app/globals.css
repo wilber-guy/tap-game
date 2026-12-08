@@ -475,17 +475,11 @@ code {
 }
 
 .word {
-  font-size: clamp(13px, 3.9vw, 19px);
+  font-size: clamp(15px, 5.2vw, 24px);
   font-weight: 700;
   line-height: 1.05;
   text-align: center;
-  overflow-wrap: anywhere;
-}
-.word.sm {
-  font-size: clamp(11px, 3.2vw, 16px);
-}
-.word.xs {
-  font-size: clamp(10px, 2.7vw, 14px);
+  white-space: nowrap;
 }
 
 .popup {
