@@ -1,0 +1,100 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import AdminFrame from "@/components/admin/AdminFrame";
+import ActionButton from "@/components/admin/ActionButton";
+import PuzzleEditor from "@/components/admin/PuzzleEditor";
+import ScheduleForm from "@/components/admin/ScheduleForm";
+import { deletePuzzleAction, duplicatePuzzleAction, relayoutPuzzleAction, setStatusAction } from "@/app/admin/actions";
+import { adminGate } from "@/lib/server/admin-gate";
+import { puzzleStats } from "@/lib/server/admin";
+import { getPuzzle } from "@/lib/server/puzzles";
+import { getSettings } from "@/lib/server/settings";
+import { db } from "@/lib/db/client";
+import { sql } from "drizzle-orm";
+import { formatDay, todayET } from "@/lib/time";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Word Tap admin", robots: { index: false, follow: false } };
+
+export default async function PuzzlePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id: raw } = await params;
+  const gate = await adminGate(`/admin/puzzles/${raw}`);
+  if (gate) return gate;
+  const id = Number(raw);
+  if (!Number.isInteger(id)) notFound();
+  const p = await getPuzzle(id);
+  if (!p) notFound();
+  const [{ gameplay }, stats, days] = await Promise.all([
+    getSettings(),
+    puzzleStats(id),
+    db().execute(sql`select day::text as day, filled_by from schedule where puzzle_id = ${id} order by day`) as unknown as Promise<{ day: string; filled_by: string }[]>,
+  ]);
+  const today = todayET();
+  return (
+    <AdminFrame tab="puzzles">
+      <div className="actions">
+        <h1 style={{ marginRight: "auto" }}>
+          Puzzle #{p.id} <span className="muted" style={{ fontWeight: 400 }}>{p.theme}</span>
+        </h1>
+        <Link className="abtn" href={`/admin/puzzles/${p.id}/play`}>
+          Playtest
+        </Link>
+      </div>
+
+      <section className="acard">
+        <div className="actions">
+          <span className={`pill ${p.status}`}>{p.status}</span>
+          <span>{p.targetDate ? `Made for ${formatDay(p.targetDate, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}` : "No date"}</span>
+          <span className="muted">· {p.source}</span>
+        </div>
+        <p style={{ margin: 0 }}>
+          {days.length ? (
+            <>Runs on {days.map((d) => `${formatDay(d.day)}${d.day === today ? " (today)" : ""}${d.filled_by !== "admin" ? ` (${d.filled_by})` : ""}`).join(", ")}.</>
+          ) : (
+            <span className="muted">Not on any date yet.</span>
+          )}{" "}
+          {stats.ranked} ranked plays{stats.avg !== null ? `, average ${stats.avg}, best ${stats.best}` : ""}; {stats.practice} practice, {stats.admin} playtests.
+        </p>
+        {p.problems.length > 0 && (
+          <>
+            <strong className="bad">Fix before approving</strong>
+            <ul className="problems">
+              {p.problems.slice(0, 30).map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+              {p.problems.length > 30 && <li>…and {p.problems.length - 30} more</li>}
+            </ul>
+          </>
+        )}
+        {p.warnings.length > 0 && (
+          <ul className="warnings">
+            {p.warnings.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        )}
+        <div className="actions">
+          {p.status === "draft" && <ActionButton className="abtn small" run={setStatusAction.bind(null, id, "approved")} label="Approve for its date" />}
+          {p.status !== "draft" && <ActionButton run={setStatusAction.bind(null, id, "draft")} label="Back to draft" confirm="Removes it from today and later dates. Sure?" />}
+          <ScheduleForm id={id} defaultDay={p.targetDate ?? today} />
+          <ActionButton run={relayoutPuzzleAction.bind(null, id)} label="New layout" confirm="Reshuffle board and deck?" />
+          <ActionButton run={duplicatePuzzleAction.bind(null, id)} label="Duplicate" />
+          <ActionButton className="abtn danger small" run={deletePuzzleAction.bind(null, id)} label="Delete" confirm="Delete for good?" />
+        </div>
+        {p.notes && <p className="muted small" style={{ whiteSpace: "pre-wrap", margin: 0 }}>{p.notes}</p>}
+      </section>
+
+      <PuzzleEditor
+        key={p.updatedAt.toISOString()}
+        id={id}
+        content={p.content}
+        theme={p.theme}
+        notes={p.notes}
+        targetDate={p.targetDate}
+        threshold={gameplay.accept_threshold}
+        ceiling={gameplay.reject_ceiling}
+        locked={false}
+      />
+    </AdminFrame>
+  );
+}
