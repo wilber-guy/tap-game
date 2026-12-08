@@ -44,8 +44,8 @@ export const GAMEPLAY_DEFS = [
 ] as const satisfies readonly SettingDef[];
 
 export const CREATION_DEFS = [
-  { key: "grid_rows", group: "Structure", kind: "int", default: 4, min: 3, max: 8, help: "Rows in the grid" },
-  { key: "grid_cols", group: "Structure", kind: "int", default: 4, min: 3, max: 8, help: "Columns in the grid" },
+  { key: "grid_rows", group: "Structure", kind: "int", default: 7, min: 4, max: 8, help: "Rows in the grid. Changing the grid re-lays out today's, future and draft puzzles; past puzzles keep theirs" },
+  { key: "grid_cols", group: "Structure", kind: "int", default: 3, min: 3, max: 4, help: "Columns in the grid" },
   { key: "rounds_per_puzzle", group: "Structure", kind: "int", default: 4, min: 1, max: 30, help: "Categories in a puzzle" },
   { key: "round_deck_size", group: "Structure", kind: "int", default: 12, min: 0, max: 40, help: "Deck words added per round" },
   { key: "matches_per_round", group: "Content", kind: "int", default: 8, min: 3, max: 25, help: "Minimum words that fit each category" },

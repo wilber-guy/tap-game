@@ -46,7 +46,32 @@ export async function saveRulesAction(which: "gameplay" | "creation", values: Re
     return { ok: false, message: "Could not save. Nothing was changed." };
   }
   revalidatePath("/admin/settings");
+  if (which === "creation" && (c.grid_rows !== cur.creation.grid_rows || c.grid_cols !== cur.creation.grid_cols)) {
+    const n = await relayoutUpcoming(c.grid_rows, c.grid_cols);
+    return { ok: true, message: `Saved. ${n} puzzle(s) for today, later days or in draft now use the ${c.grid_cols} x ${c.grid_rows} grid.` };
+  }
   return { ok: true, message: "Saved." };
+}
+
+/** Lay out today's, future and undated puzzles again at a new grid size. Past puzzles keep theirs. */
+async function relayoutUpcoming(rows: number, cols: number): Promise<number> {
+  const today = todayET();
+  const list = await db()
+    .select({ id: schema.puzzles.id, content: schema.puzzles.content, targetDate: schema.puzzles.targetDate })
+    .from(schema.puzzles)
+    .where(sql`${schema.puzzles.targetDate} is null or ${schema.puzzles.targetDate} >= ${today}`);
+  let n = 0;
+  for (const p of list) {
+    const c = p.content;
+    if (c.rows === rows && c.cols === cols) continue;
+    const draft = { rounds: c.rounds, words: c.words.map((w) => ({ text: w.text, round: w.round, fits: w.fits })) };
+    const content = layoutPuzzle(draft, rows, cols, `${p.id}-${rows}x${cols}`);
+    const v = await revalidate(content);
+    await db().update(schema.puzzles).set({ content, problems: v.problems, warnings: v.warnings, updatedAt: sql`now()` }).where(eq(schema.puzzles.id, p.id));
+    n++;
+  }
+  revalidatePath("/admin/puzzles");
+  return n;
 }
 
 export async function saveSiteAction(values: Record<string, unknown>): Promise<ActionResult> {
@@ -110,7 +135,8 @@ export async function relayoutPuzzleAction(id: number): Promise<ActionResult> {
   if (!p) return { ok: false, message: "That puzzle no longer exists." };
   const c = p.content;
   const draft = { rounds: c.rounds, words: c.words.map((w) => ({ text: w.text, round: w.round, fits: w.fits })) };
-  const content = layoutPuzzle(draft, c.rows, c.cols, `${id}-${Date.now()}`);
+  const { creation } = await getSettings();
+  const content = layoutPuzzle(draft, creation.grid_rows, creation.grid_cols, `${id}-${Date.now()}`);
   const v = await revalidate(content);
   await db().update(schema.puzzles).set({ content, problems: v.problems, warnings: v.warnings, updatedAt: sql`now()` }).where(eq(schema.puzzles.id, id));
   revalidatePath(`/admin/puzzles/${id}`);

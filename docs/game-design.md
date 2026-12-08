@@ -8,7 +8,7 @@
 
 ## Overview
 
-Word Tap is a daily category game: a 4 x 4 grid of words sits under a category ("Pet"), and the player taps every word that fits before a 25-second bar runs out. Then a new category appears ("Mammal") and the board keeps flowing: tapped words fade and refill, and untouched words slowly decay so the board never goes stale.
+Word Tap is a daily category game: a 3-column by 7-row grid of words sits under a category ("Pet"), and the player taps every word that fits before a 25-second bar runs out. Then a new category appears ("Mammal") and the board keeps flowing: tapped words fade and refill, and untouched words slowly decay so the board never goes stale.
 
 Design pillars:
 
@@ -36,9 +36,9 @@ Throughout every round, untouched tiles age and fade on their own and are replac
 
 ## Board and tiles
 
-Each of the 16 slots holds at most one tile, and every tile moves through the same states: it appears, lives, leaves by one of three exits, and its slot refills.
+Each of the 21 slots holds at most one tile, and every tile moves through the same states: it appears, lives, leaves by one of three exits, and its slot refills.
 
-A word always stays on one line. Long words shrink to fit their tile instead of wrapping. A 3-column by 8-row grid is under consideration as a phone-friendly alternative to 4 x 4.
+A word always stays on one line. Long words shrink to fit their tile instead of wrapping. The grid is 3 or 4 columns by 4 to 8 rows, set in admin; changing it re-lays out today's, future and draft puzzles, while past puzzles keep their grid.
 
 A wrong tap lingers almost four times longer than a correct one, so mistakes stay visible on the board.
 
@@ -201,8 +201,8 @@ A change here affects puzzles created afterwards. Grid size and round count are 
 
 | Group | Variable | Default | Range | Controls |
 | --- | --- | --- | --- | --- |
-| Structure | `grid_rows` | 4 | 3 to 8 | Rows in the grid |
-| Structure | `grid_cols` | 4 | 3 to 8 | Columns in the grid |
+| Structure | `grid_rows` | 7 | 4 to 8 | Rows in the grid |
+| Structure | `grid_cols` | 3 | 3 to 4 | Columns in the grid |
 | Structure | `rounds_per_puzzle` | 4 | 1 to 30 | Categories in a puzzle |
 | Structure | `round_``deck``_size` | 12 | 0 to 40 | Deck words added per round |
 | Content | `matches_per_round` | 8 | 3 to 25 | Minimum words that fit each category |
