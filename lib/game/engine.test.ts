@@ -118,3 +118,18 @@ test("per_round refill mode completes", () => {
   while (g.state.phase !== "over") step(g);
   assert.equal(g.state.endReason, "complete");
 });
+
+test("a perfect player clears every round, the last one included", () => {
+  for (const p of puzzles) {
+    const g = newGame(p, DEFAULT_GAMEPLAY);
+    while (g.state.phase !== "over") {
+      if (g.state.phase === "round") {
+        const i = g.state.slots.findIndex((x) => x.state === "live" && matches(g, x.wordId!, g.state.round));
+        if (i >= 0) tap(g, i);
+      }
+      step(g);
+    }
+    assert.equal(g.state.endReason, "complete");
+    assert.deepEqual(g.state.rounds.map((r) => r.cleared), p.rounds.map(() => true), `puzzle ${p.rounds[0].category}`);
+  }
+});

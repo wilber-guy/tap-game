@@ -35,6 +35,8 @@ export async function POST(req: Request) {
   const { gameplay } = await getSettings();
   const sameRules = JSON.stringify(rules) === JSON.stringify(gameplay);
   const st = replay(puzzle.content, rules, b.taps, b.endReason === "quit" ? b.endTick : undefined);
+  const words = new Map(puzzle.content.words.map((w) => [w.id, w.text]));
+  const text = (id: number) => words.get(id) ?? `#${id}`;
   const verified = sameRules && st.score === b.score;
 
   const admin = !!b.playtest && (await isAdmin());
@@ -58,7 +60,16 @@ export async function POST(req: Request) {
     endReason: st.endReason ?? "quit",
     verified,
     taps: b.taps,
-    rounds: st.rounds.map((r) => ({ category: r.category, found: r.found, points: r.points, cleared: r.cleared, wrong: r.wrong })),
+    // Words as text, so a play reads on its own: hits, wrong taps, and matches left untapped.
+    rounds: st.rounds.map((r) => ({
+      category: r.category,
+      points: r.points,
+      cleared: r.cleared,
+      wrong: r.wrong,
+      hits: r.found.map(text),
+      misses: r.wrongIds.map(text),
+      untapped: r.seenMatches.filter((id) => !r.found.includes(id) && !st.retired[id]).map(text),
+    })),
     rules,
   };
   let ranked = false;

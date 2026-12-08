@@ -10,6 +10,8 @@ import Countdown from "./Countdown";
 import FitWord from "./FitWord";
 import HowToPlay from "./HowToPlay";
 
+const FINAL_PAUSE_MS = 1600;
+
 interface Props {
   puzzleId: number;
   day: string;
@@ -36,7 +38,8 @@ export default function Game(props: Props) {
   const [screen, setScreen] = useState<Screen>("ready");
   const [, setFrame] = useState(0);
   const [popups, setPopups] = useState<Popup[]>([]);
-  const [banner, setBanner] = useState<string | null>(null);
+  // Result of the round that just ended, shown over the board until the next round starts.
+  const [roundEnd, setRoundEnd] = useState<{ category: string; cleared: boolean; points: number } | null>(null);
   const [previous, setPrevious] = useState<PlayedSummary | null>(null);
   const [result, setResult] = useState<{ ranked: boolean; verified: boolean } | null>(null);
   const [quitArmed, setQuitArmed] = useState(false);
@@ -61,8 +64,11 @@ export default function Game(props: Props) {
         add.push({ id: ++popupId.current, slot: e.slot, text: `${e.points}`, kind: "bad", born: now });
         navigator.vibrate?.(30);
       }
-      if (e.kind === "round_clear") setBanner(`Round clear! +${e.points}`);
-      if (e.kind === "round_start") setBanner(null);
+      if (e.kind === "round_end") {
+        const rs = g.state.rounds[e.round!];
+        setRoundEnd({ category: rs.category, cleared: rs.cleared, points: rs.points });
+      }
+      if (e.kind === "round_start") setRoundEnd(null);
     }
     if (add.length) setPopups((p) => [...p, ...add]);
   }, []);
@@ -112,7 +118,7 @@ export default function Game(props: Props) {
     gameRef.current = newGame(content, settings);
     gameRef.current.state.events.length = 0;
     setPopups([]);
-    setBanner(null);
+    setRoundEnd(null);
     setResult(null);
     setQuitArmed(false);
     setScreen("playing");
@@ -122,6 +128,7 @@ export default function Game(props: Props) {
   useEffect(() => {
     if (screen !== "playing") return;
     let raf = 0;
+    let endTimer = 0;
     let last = 0;
     let acc = 0;
     const loop = (now: number) => {
@@ -138,8 +145,11 @@ export default function Game(props: Props) {
       drain();
       setPopups((p) => (p.length && now - p[0].born > 900 ? p.filter((x) => now - x.born <= 900) : p));
       setFrame((f) => f + 1);
-      if (g.state.phase === "over") void finish();
-      else raf = requestAnimationFrame(loop);
+      if (g.state.phase === "over") {
+        // Let the last round's result show before the end screen.
+        if (g.state.endReason === "complete") endTimer = window.setTimeout(() => void finish(), FINAL_PAUSE_MS);
+        else void finish();
+      } else raf = requestAnimationFrame(loop);
     };
     const onVis = () => {
       last = 0;
@@ -148,6 +158,7 @@ export default function Game(props: Props) {
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(endTimer);
       document.removeEventListener("visibilitychange", onVis);
     };
   }, [screen, drain, finish]);
@@ -206,14 +217,15 @@ export default function Game(props: Props) {
         </button>
       </header>
 
-      <div className={`category ${st.phase === "intermission" ? "swapping" : ""}`} key={roundIdx}>
+      <div className={`category ${st.phase === "intermission" ? "next" : ""}`} key={roundIdx}>
         {round.category}
       </div>
       <div className="timer">
         <div className={`timer-fill ${warn ? "warn" : ""} ${warn && settings.timer_warning_pulse ? "pulse" : ""}`} style={{ transform: `scaleX(${frac})` }} />
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: `repeat(${content.cols}, minmax(0, 1fr))` }}>
+      <div className="board">
+      <div className={`grid ${roundEnd ? "resting" : ""}`} style={{ gridTemplateColumns: `repeat(${content.cols}, minmax(0, 1fr))` }}>
         {st.slots.map((x, i) => {
           const w = x.wordId !== null ? g.byId.get(x.wordId) : null;
           const pop = popups.filter((p) => p.slot === i);
@@ -239,7 +251,21 @@ export default function Game(props: Props) {
           );
         })}
       </div>
-      <div className="banner-slot">{banner && <div className="banner">{banner}</div>}</div>
+      {roundEnd && (
+        <div className="round-card" aria-live="polite">
+          <div className={`round-result ${roundEnd.cleared ? "cleared" : ""}`}>
+            {roundEnd.cleared ? `✓ ${roundEnd.category} cleared!` : `${roundEnd.category}: time's up`}
+            {roundEnd.cleared && <span className="round-bonus">+{settings.round_clear_bonus} bonus</span>}
+          </div>
+          {st.phase === "intermission" && (
+            <div className="round-next">
+              <span>Next up</span>
+              <strong>{round.category}</strong>
+            </div>
+          )}
+        </div>
+      )}
+      </div>
       {props.admin && <p className="admin-note">Admin playtest: not ranked.</p>}
     </div>
   );
