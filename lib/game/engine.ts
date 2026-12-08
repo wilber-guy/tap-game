@@ -48,6 +48,8 @@ export interface RoundStats {
   expiredMatches: number;
   cleared: boolean;
   wrong: number;
+  /** Words tapped wrongly this round, in tap order. */
+  wrongIds: number[];
   points: number;
 }
 
@@ -241,7 +243,7 @@ function startRound(game: Game, r: number) {
   st.phase = "round";
   st.roundElapsedMs = 0;
   st.phaseLeftMs = roundDurationMs(game, r);
-  st.rounds.push({ category: game.puzzle.rounds[r].category, found: [], seenMatches: [], expiredMatches: 0, cleared: false, wrong: 0, points: 0 });
+  st.rounds.push({ category: game.puzzle.rounds[r].category, found: [], seenMatches: [], expiredMatches: 0, cleared: false, wrong: 0, wrongIds: [], points: 0 });
 
   // 1. Empty slots refill now.
   for (let i = 0; i < st.slots.length; i++) {
@@ -344,6 +346,7 @@ export function tap(game: Game, slotIndex: number): boolean {
     st.streak = 0;
     st.wrongTaps++;
     rs.wrong++;
+    rs.wrongIds.push(id);
     st.slots[slotIndex] = { ...slot, state: "wrong", stateMs: 0 };
     st.events.push({ kind: "wrong", slot: slotIndex, points: s.points_incorrect });
   }

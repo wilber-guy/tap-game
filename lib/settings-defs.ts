@@ -19,7 +19,7 @@ export const GAMEPLAY_DEFS = [
   { key: "round_duration_s", group: "Round", kind: "int", default: 25, min: 5, max: 60, help: "Length of each round, unless the round carries its own" },
   { key: "timer_warning_s", group: "Round", kind: "int", default: 5, min: 0, max: 60, help: "Seconds left when the bar turns red" },
   { key: "timer_warning_pulse", group: "Round", kind: "bool", default: true, help: "Bar pulses while red" },
-  { key: "round_intermission_ms", group: "Round", kind: "int", default: 1500, min: 0, max: 5000, step: 100, help: "Pause between rounds while the category swaps" },
+  { key: "round_intermission_ms", group: "Round", kind: "int", default: 2200, min: 0, max: 5000, step: 100, help: "Pause between rounds while the category swaps" },
   { key: "refill_mode", group: "Board", kind: "enum", default: "continuous", options: ["continuous", "per_round"], help: "Continuous: refills run straight through the deck, so fast players see more words. Per round: refills stay within the current round's words" },
   { key: "min_matches_at_round_start", group: "Board", kind: "int", default: 4, min: 1, max: 10, help: "Matching tiles guaranteed when a round begins (top-up floor)" },
   { key: "min_live_tiles", group: "Board", kind: "int", default: 6, min: 0, max: 49, help: "Live-tile floor at round start; below it, with the deck spent, the game ends" },

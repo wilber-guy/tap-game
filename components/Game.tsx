@@ -8,6 +8,9 @@ import { getName, getPlayerId, loadPlayed, savePlayed, setName as storeName, typ
 import Leaderboard from "./Leaderboard";
 import Countdown from "./Countdown";
 import FitWord from "./FitWord";
+import HowToPlay from "./HowToPlay";
+
+const FINAL_PAUSE_MS = 1600;
 
 interface Props {
   puzzleId: number;
@@ -35,7 +38,8 @@ export default function Game(props: Props) {
   const [screen, setScreen] = useState<Screen>("ready");
   const [, setFrame] = useState(0);
   const [popups, setPopups] = useState<Popup[]>([]);
-  const [banner, setBanner] = useState<string | null>(null);
+  // Result of the round that just ended, shown over the board until the next round starts.
+  const [roundEnd, setRoundEnd] = useState<{ category: string; cleared: boolean; points: number } | null>(null);
   const [previous, setPrevious] = useState<PlayedSummary | null>(null);
   const [result, setResult] = useState<{ ranked: boolean; verified: boolean } | null>(null);
   const [quitArmed, setQuitArmed] = useState(false);
@@ -60,8 +64,11 @@ export default function Game(props: Props) {
         add.push({ id: ++popupId.current, slot: e.slot, text: `${e.points}`, kind: "bad", born: now });
         navigator.vibrate?.(30);
       }
-      if (e.kind === "round_clear") setBanner(`Round clear! +${e.points}`);
-      if (e.kind === "round_start") setBanner(null);
+      if (e.kind === "round_end") {
+        const rs = g.state.rounds[e.round!];
+        setRoundEnd({ category: rs.category, cleared: rs.cleared, points: rs.points });
+      }
+      if (e.kind === "round_start") setRoundEnd(null);
     }
     if (add.length) setPopups((p) => [...p, ...add]);
   }, []);
@@ -111,7 +118,7 @@ export default function Game(props: Props) {
     gameRef.current = newGame(content, settings);
     gameRef.current.state.events.length = 0;
     setPopups([]);
-    setBanner(null);
+    setRoundEnd(null);
     setResult(null);
     setQuitArmed(false);
     setScreen("playing");
@@ -121,6 +128,7 @@ export default function Game(props: Props) {
   useEffect(() => {
     if (screen !== "playing") return;
     let raf = 0;
+    let endTimer = 0;
     let last = 0;
     let acc = 0;
     const loop = (now: number) => {
@@ -137,8 +145,11 @@ export default function Game(props: Props) {
       drain();
       setPopups((p) => (p.length && now - p[0].born > 900 ? p.filter((x) => now - x.born <= 900) : p));
       setFrame((f) => f + 1);
-      if (g.state.phase === "over") void finish();
-      else raf = requestAnimationFrame(loop);
+      if (g.state.phase === "over") {
+        // Let the last round's result show before the end screen.
+        if (g.state.endReason === "complete") endTimer = window.setTimeout(() => void finish(), FINAL_PAUSE_MS);
+        else void finish();
+      } else raf = requestAnimationFrame(loop);
     };
     const onVis = () => {
       last = 0;
@@ -147,6 +158,7 @@ export default function Game(props: Props) {
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(endTimer);
       document.removeEventListener("visibilitychange", onVis);
     };
   }, [screen, drain, finish]);
@@ -205,14 +217,15 @@ export default function Game(props: Props) {
         </button>
       </header>
 
-      <div className={`category ${st.phase === "intermission" ? "swapping" : ""}`} key={roundIdx}>
+      <div className={`category ${st.phase === "intermission" ? "next" : ""}`} key={roundIdx}>
         {round.category}
       </div>
       <div className="timer">
         <div className={`timer-fill ${warn ? "warn" : ""} ${warn && settings.timer_warning_pulse ? "pulse" : ""}`} style={{ transform: `scaleX(${frac})` }} />
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: `repeat(${content.cols}, minmax(0, 1fr))` }}>
+      <div className="board">
+      <div className={`grid ${roundEnd ? "resting" : ""}`} style={{ gridTemplateColumns: `repeat(${content.cols}, minmax(0, 1fr))` }}>
         {st.slots.map((x, i) => {
           const w = x.wordId !== null ? g.byId.get(x.wordId) : null;
           const pop = popups.filter((p) => p.slot === i);
@@ -238,26 +251,42 @@ export default function Game(props: Props) {
           );
         })}
       </div>
-      <div className="banner-slot">{banner && <div className="banner">{banner}</div>}</div>
+      {roundEnd && (
+        <div className="round-card" aria-live="polite">
+          <div className={`round-result ${roundEnd.cleared ? "cleared" : ""}`}>
+            {roundEnd.cleared ? `✓ ${roundEnd.category} cleared!` : `${roundEnd.category}: time's up`}
+            {roundEnd.cleared && <span className="round-bonus">+{settings.round_clear_bonus} bonus</span>}
+          </div>
+          {st.phase === "intermission" && (
+            <div className="round-next">
+              <span>Next up</span>
+              <strong>{round.category}</strong>
+            </div>
+          )}
+        </div>
+      )}
+      </div>
       {props.admin && <p className="admin-note">Admin playtest: not ranked.</p>}
     </div>
   );
 }
 
-function rulesText(s: GameplaySettings, rounds: number) {
-  return [
-    `Each round shows a category. Tap every word on the board that fits it before the ${s.round_duration_s}-second bar runs out.`,
-    `A correct tap scores ${s.points_correct} points, plus up to ${s.speed_bonus_max} more the earlier you tap. Correct taps in a row build a streak multiplier up to x${s.streak_max.toFixed(1)}.`,
-    `A wrong tap costs ${Math.abs(s.points_incorrect)} points and resets your streak. Matching words you leave alone cost nothing.`,
-    `Tap every match in a round to clear it early for a ${s.round_clear_bonus}-point bonus.`,
-    s.tile_lifespan_s > 0 ? "Words fade as they age and drop off the board, so new ones keep coming." : "",
-    `There are ${rounds} rounds. Your first play of each puzzle counts for the leaderboard.`,
-  ].filter(Boolean);
-}
-
 function ReadyScreen(props: Props & { previous: PlayedSummary | null; onStart: () => void }) {
   const [name, setNameState] = useState("");
-  useEffect(() => setNameState(getName() ?? ""), []);
+  const [help, setHelp] = useState(false);
+  useEffect(() => {
+    setNameState(getName() ?? "");
+    // Show how to play once, on a player's first visit.
+    try {
+      if (!localStorage.getItem("wordtap_seen_howto")) setHelp(true);
+    } catch {}
+  }, []);
+  const closeHelp = useCallback(() => {
+    setHelp(false);
+    try {
+      localStorage.setItem("wordtap_seen_howto", "1");
+    } catch {}
+  }, []);
   return (
     <div className="card-screen">
       <div className="card">
@@ -265,11 +294,7 @@ function ReadyScreen(props: Props & { previous: PlayedSummary | null; onStart: (
           {props.isToday ? "Today's puzzle" : "Puzzle"} · {props.dayLabel}
         </p>
         <h1 className="title">Word Tap</h1>
-        <ul className="rules">
-          {rulesText(props.settings, props.content.rounds.length).map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-        </ul>
+        <p className="lede">Tap the words that fit the category before time runs out.</p>
         {props.previous && (
           <p className="muted">
             You scored <strong>{props.previous.score}</strong> on this puzzle. Playing again is practice and won&apos;t be ranked.
@@ -290,11 +315,17 @@ function ReadyScreen(props: Props & { previous: PlayedSummary | null; onStart: (
         <button className="primary" onClick={props.onStart}>
           {props.previous ? "Play again" : "Start"}
         </button>
-        <a className="quiet-link" href="/archive">
-          Past puzzles
-        </a>
+        <div className="ready-links">
+          <button type="button" className="link-button" onClick={() => setHelp(true)}>
+            How to play
+          </button>
+          <a className="quiet-link" href="/archive">
+            Past puzzles
+          </a>
+        </div>
       </div>
       {props.previous && <Leaderboard puzzleId={props.puzzleId} />}
+      {help && <HowToPlay settings={props.settings} rounds={props.content.rounds.length} onClose={closeHelp} />}
     </div>
   );
 }
@@ -318,7 +349,11 @@ function EndScreen(props: Props & { game: EngineGame; result: { ranked: boolean;
           <Stat n={st.wrongTaps} label="wrong" />
           <Stat n={st.bestStreak} label="best streak" />
         </div>
-        {!props.firstPlay && <p className="muted">Practice round: your first score on this puzzle is the one ranked.</p>}
+        {props.firstPlay ? (
+          <p className="muted">Your first play of each puzzle counts for the leaderboard. Replays are practice.</p>
+        ) : (
+          <p className="muted">Practice round: your first score on this puzzle is the one ranked.</p>
+        )}
         {props.isToday && (
           <p className="muted">
             Next puzzle in <Countdown />
