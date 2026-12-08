@@ -35,12 +35,15 @@ async function appliedCount(): Promise<number> {
 
 const DESTRUCTIVE = /\b(drop|truncate|delete|update|rename)\b|alter\s+column\s+\S+\s+(set\s+data\s+)?type/i;
 
+const FK_ACTION = /\bon\s+(delete|update)\s+(no\s+action|cascade|restrict|set\s+null|set\s+default)\b/gi;
+
 async function main() {
   const done = await appliedCount();
   const waiting = journal.entries.slice(done);
   if (process.env.VERCEL_ENV === "production") {
     for (const e of waiting) {
-      const body = readFileSync(folder + e.tag + ".sql", "utf8");
+      // Foreign key clauses like "ON DELETE no action" are not destructive.
+      const body = readFileSync(folder + e.tag + ".sql", "utf8").replace(FK_ACTION, "");
       if (DESTRUCTIVE.test(body) && !/--\s*owner-approved:/i.test(body)) {
         console.error(`migrate: ${e.tag} looks destructive and has no "-- owner-approved:" line. Nothing was applied.`);
         process.exit(1);
