@@ -138,8 +138,8 @@ export interface SiteSettings {
 
 export const DEFAULT_SITE: SiteSettings = {
   open_puzzles: false,
-  draft_model: "claude-opus-5-5",
-  draft_effort: "medium",
+  draft_model: "claude-haiku-5-5",
+  draft_effort: "low",
 };
 
 export const DRAFT_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"] as const;
