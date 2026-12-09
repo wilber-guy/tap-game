@@ -5,8 +5,10 @@ import { z } from "zod";
 import { db, schema } from "../db/client.ts";
 import { layoutPuzzle, type DraftPuzzle } from "../puzzles/layout.ts";
 import { validatePuzzle } from "../puzzles/validate.ts";
+import { categoryKey, pickFamilies } from "../puzzles/categories.ts";
 import { addDays } from "../time.ts";
 import { anthropic, describeError, priceUsd, recordUsage } from "./ai.ts";
+import { recentCategoryUses } from "./categories.ts";
 import { getSettings } from "./settings.ts";
 
 const DraftSchema = z.object({
@@ -28,14 +30,15 @@ export type DraftOutput = z.infer<typeof DraftSchema>;
 
 const SYSTEM = `You write daily puzzles for Word Tap, a fast category game.
 
-How it plays: a 5 x 5 grid of words sits under a category such as "Pet". The player taps every word that fits before a 15-second bar runs out, then the next category appears on the same board. Tapped words fade and refill from a deck; untouched words slowly fade away. A correct tap scores; a wrong tap costs points. Every player gets the same puzzle.
+How it plays: a grid of words sits under a category. The player taps every word that fits before a timer bar runs out, then the next category appears on the same board. Tapped words fade and refill from a deck; untouched words slowly fade away. A correct tap scores; a wrong tap costs points. Every player gets the same puzzle.
 
 What you write: an ordered list of categories (one per round) and every word the puzzle uses, each with a fit score from 0 to 1 against every category in the puzzle.
 
 Rules for a good puzzle:
-- Categories are concrete, everyday and quick to judge in a second ("Fruit", "Kitchen tool", "Something cold"). Mix kinds: things, places, actions, qualities. Neighbouring rounds should not overlap so much that the board stays the same.
+- Categories are concrete, everyday and quick to judge in a second. Mix kinds across rounds: things, places, actions, qualities. Neighbouring rounds should not overlap so much that the board stays the same.
+- Variety matters: players get a new puzzle every day. Avoid the first categories anyone would think of (plain fruit, animal, color, vegetable, country) unless asked. Prefer fresher, specific angles that are still instantly judgeable, such as "Found in a garage", "Has wheels", "Makes a loud noise", "Can be folded", "Breakfast food".
 - Each category gets the required number of everyday words that clearly fit, plus some decoys: common words that fit none of the puzzle's categories.
-- Two-meaning words: include the required number of words whose different meanings fit two unrelated categories in the puzzle (bat: Animal and Sports gear; mouse: Animal and Computer part; orange: Fruit and Color). They count as correct for every category they fit.
+- Two-meaning words: include the required number of words whose different meanings fit two unrelated categories in the puzzle (for example a word that is both a creature and a piece of equipment). They count as correct for every category they fit.
 - Matching is generous: a debatable but defensible fit counts (a horse is a Pet, fit about 0.6). Score honestly: 1.0 obvious, 0.6 to 0.9 reasonable, 0.4 to 0.5 generous but fair.
 - No arguable words. If a word's fit for ANY category in the puzzle would fall between the reject ceiling and the accept threshold given below, do not use that word. Every fit must be clearly in (at or above the threshold) or clearly out (at or below the ceiling, which you leave out of the list).
 - Check every word against every category, not only the one it was picked for. A missed cross-fit makes a correct tap count as wrong, which is the worst error a puzzle can have.
@@ -45,15 +48,19 @@ export async function buildPrompt(targetDate: string | null, direction: string) 
   const { creation: c, gameplay: g } = await getSettings();
   const ref = targetDate ?? new Date().toISOString().slice(0, 10);
   const since = addDays(ref, -c.category_cooldown_days);
-  const recentCats = await db()
-    .select({ label: schema.categories.label, lastUsed: schema.categories.lastUsed })
-    .from(schema.categories)
-    .where(gte(schema.categories.lastUsed, since));
-  const older = await db()
-    .select({ label: schema.categories.label, lastWords: schema.categories.lastWords })
-    .from(schema.categories)
-    .where(sql`${schema.categories.lastUsed} < ${since}`)
-    .limit(60);
+  // Recent and queued categories, deduplicated by loose key so "Fruit" and "Fruits" are one entry.
+  const uses = await recentCategoryUses(ref, c.category_cooldown_days);
+  const recentLabels = [...new Map(uses.map((u) => [categoryKey(u.label), u.label])).values()];
+  const recentKeys = new Set(uses.map((u) => categoryKey(u.label)));
+  const older = (
+    await db()
+      .select({ label: schema.categories.label, lastWords: schema.categories.lastWords })
+      .from(schema.categories)
+      .where(sql`${schema.categories.lastUsed} < ${since}`)
+      .orderBy(sql`random()`)
+      .limit(40)
+  ).filter((o) => !recentKeys.has(categoryKey(o.label)));
+  const families = pickFamilies(c.rounds_per_puzzle);
   let recentWords: string[] = [];
   if (c.word_cooldown_days > 0) {
     const rows = await db()
@@ -73,7 +80,10 @@ export async function buildPrompt(targetDate: string | null, direction: string) 
     `Each category: at least ${c.matches_per_round} words that fit it (aim for ${c.matches_per_round + 2}), the rest of that round's words are decoys.`,
     `Two-meaning words: at least ${c.tricky_words_per_puzzle}.`,
     `Accept threshold: ${g.accept_threshold}. Reject ceiling: ${g.reject_ceiling}. No fit may fall between them.`,
-    recentCats.length ? `Categories on cooldown (do not use): ${recentCats.map((r) => r.label).join(", ")}.` : "No categories are on cooldown.",
+    `Start from these kinds of category, one per round, in any order: ${families.join("; ")}. Pick a specific, fresh category within each${direction.trim() ? ", unless the direction says otherwise" : ""}.`,
+    recentLabels.length
+      ? `Categories already used or queued in the last ${c.category_cooldown_days} days. Do not use any of these, or a close variant (plural, synonym, narrower or wider version): ${recentLabels.join(", ")}.`
+      : "No categories are on cooldown.",
     older.length
       ? `Categories that may return, but then at least ${c.category_new_words_pct}% of their matching words must differ from last time:\n${older.map((o) => `- ${o.label}: ${(o.lastWords ?? []).join(", ")}`).join("\n")}`
       : "",

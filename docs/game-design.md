@@ -149,7 +149,7 @@ An AI puzzle creator drafts each day's puzzle from the current admin settings, a
 
 1. **Trigger.** The creator keeps the next `puzzle_buffer_days` dates (default 14) filled with drafts. An admin can also request a draft for any date.
 2. **Read settings.** Grid size, rounds, deck length, matches per round, two-meaning word count and cooldowns come from the admin panel at that moment.
-3. **Pick categories.** One per round, skipping any still on cooldown.
+3. **Pick categories.** One per round. Each draft gets a random set of category families (food, places, actions, describing words…) to start from, so drafts made at the same time spread out. A category is on cooldown if it, or a close variant (plural, different case), is in any puzzle that ran, is scheduled, or is waiting as a draft or accepted puzzle within `category_cooldown_days`. The puzzle page warns when a category clashes with one of those.
 4. **Pick words.** For each category, at least `matches_per_round` everyday words that fit (default 8), plus decoys that fit nothing. Existing words are reused freely alongside new ones.
 5. **Include two-meaning words.** At least `tricky_words_per_puzzle` words (default 3) whose different meanings fit two or more unrelated categories in the puzzle, such as "bat" for Animal and Sports gear, or "mouse" for Animal and Computer part. Each counts as correct for every category it fits.
 6. **Score.** Every word is scored 0 to 1 against every category. Words in the arguable zone are swapped out.

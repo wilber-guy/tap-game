@@ -8,6 +8,8 @@ import { deletePuzzleAction, duplicatePuzzleAction, relayoutPuzzleAction, setSta
 import { adminGate } from "@/lib/server/admin-gate";
 import { puzzleStats } from "@/lib/server/admin";
 import { getPuzzle, syncStatuses } from "@/lib/server/puzzles";
+import { recentCategoryUses } from "@/lib/server/categories";
+import { cooldownClashes } from "@/lib/puzzles/categories";
 import { getSettings } from "@/lib/server/settings";
 import { db } from "@/lib/db/client";
 import { sql } from "drizzle-orm";
@@ -25,12 +27,17 @@ export default async function PuzzlePage({ params }: { params: Promise<{ id: str
   await syncStatuses();
   const p = await getPuzzle(id);
   if (!p) notFound();
-  const [{ gameplay }, stats, days] = await Promise.all([
+  const today = todayET();
+  const [{ gameplay, creation }, stats, days] = await Promise.all([
     getSettings(),
     puzzleStats(id),
     db().execute(sql`select day::text as day, filled_by from schedule where puzzle_id = ${id} order by day`) as unknown as Promise<{ day: string; filled_by: string }[]>,
   ]);
-  const today = todayET();
+  const clashes = cooldownClashes(
+    p.content.rounds.map((r) => r.category),
+    await recentCategoryUses(p.targetDate ?? today, creation.category_cooldown_days),
+    p.id,
+  );
   return (
     <AdminFrame tab="puzzles">
       <div className="actions">
@@ -77,6 +84,19 @@ export default async function PuzzlePage({ params }: { params: Promise<{ id: str
               {p.problems.length > 30 && <li>…and {p.problems.length - 30} more</li>}
             </ul>
           </>
+        )}
+        {clashes.length > 0 && (
+          <ul className="warnings">
+            {clashes.map((c) => (
+              <li key={c.label}>
+                Category &ldquo;{c.label}&rdquo; was also used within {creation.category_cooldown_days} days:{" "}
+                <Link href={`/admin/puzzles/${c.use.puzzleId}`}>
+                  #{c.use.puzzleId} &ldquo;{c.use.label}&rdquo; ({c.use.status}, {formatDay(c.use.day)})
+                </Link>
+                .
+              </li>
+            ))}
+          </ul>
         )}
         {p.warnings.length > 0 && (
           <ul className="warnings">
