@@ -781,6 +781,35 @@ code {
   background: #dff3e2;
   color: #23803d;
 }
+.cat-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cat-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  background: #f0f5ee;
+  border: 1px solid #d5e2d3;
+  font-weight: 600;
+  font-size: 15px;
+}
+.cat-chips li span {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #1d1a2e;
+  color: #fff;
+  font-size: 12px;
+}
 .status-tabs {
   display: flex;
   flex-wrap: wrap;

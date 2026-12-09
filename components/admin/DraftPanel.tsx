@@ -12,6 +12,7 @@ interface Job {
   progress: { stage?: string; chars?: number; words?: number; seconds?: number };
   result: { puzzleId?: number; usd?: number; problems?: number; dropped?: number } | null;
   error: string | null;
+  categories: string[] | null;
   createdAt: string;
   finishedAt: string | null;
 }
@@ -152,6 +153,9 @@ export default function DraftPanel({ defaultDate, defaultModel, defaultEffort, a
                             Puzzle #{j.result.puzzleId}
                             {j.result.problems ? ` · ${j.result.problems} problems` : " · passes"}
                           </Link>
+                        )}
+                        {j.status === "done" && j.categories && (
+                          <div className="muted small">{j.categories.join(" · ")}</div>
                         )}
                         {j.status === "failed" && <span className="bad">{j.error}</span>}
                         {j.status === "stale" && <span className="bad">This job stopped responding. Whatever it finished was kept.</span>}
