@@ -27,7 +27,7 @@ A game is a run of timed rounds, one per category in the puzzle, played on a sin
 1. **Game start.** The board shows the puzzle's fixed starting layout: the same 25 words in the same positions for every player.
 2. **Round start.** The next category appears above the grid and the timer bar fills. Empty slots refill from the deck. If fewer than `min_matches_at_round_start` live tiles match (default 4), the oldest non-matching tiles expire early and the next matching words in the deck replace them.
 3. **Play.** The player taps tiles. A correct tap scores and fades quickly; a wrong tap costs points and fades slowly. Each emptied slot refills after `refill_delay_ms`.
-4. **Warning.** When `timer_warning_s` remain (default 5 s), the bar turns red.
+4. **Warning.** When `timer_warning_s` remain (default 5 s), the bar turns red and a clock tick starts that speeds up as time runs out.
 5. **Round end.** The round ends when the bar reaches zero, or early once every slot has settled and no live tile matches the category. If the player tapped every match that appeared (none expired untapped), that is a round clear and earns a bonus.
 6. **Intermission.** A short pause (`round_intermission_ms`) while the category swaps. The timer and tile decay are paused.
 7. **Repeat** from step 2 until an end condition is met (see End conditions).
@@ -85,6 +85,20 @@ Each puzzle has an ordered list of categories, one per round, and each round run
 - Shrinks smoothly from full to empty over the round, animated every frame rather than ticking per second.
 - Normal color until `timer_warning_s` remain (default 5 s), then red. An optional pulse (`timer_warning_pulse`, default on) adds urgency.
 - Pauses during the intermission and when the app is backgrounded.
+
+## Sound and feedback
+
+Every tap and milestone gets a small reward. Sounds are synthesized in the browser (no audio files), start after the player's first tap, and follow the phone's silent switch.
+
+- **Correct tap.** A soft pop whose pitch climbs a pentatonic scale with the streak (two octaves, then it holds). The tile's points fly from the tile into the score, and the score counts up over `score_countup_ms`.
+- **Wrong tap.** A dull thud, a 30 ms vibration (Android only), and the score counts down in red.
+- **Streak call-outs.** The multiplier bumps on every rise. Every `streak_callout_every` correct taps in a row (default 5), and when the multiplier reaches `streak_max`, a "5 in a row! x1.5" call-out punches in over the board with a sparkle sound.
+- **Streak break.** Losing a streak of at least `streak_break_min` taps (default 3) cracks the multiplier in two with a falling sound.
+- **Round clear.** A chime and a confetti burst (`confetti_pieces`) over the green result card.
+- **Last seconds.** While the bar is red, a tick that quickens from once a second to about four times a second (`warning_ticks`).
+- **Mute.** A speaker button on the play screen and the start card. The choice is remembered on the device. `sound_volume` sets the overall level.
+
+Players who ask their device for reduced motion get no confetti, flying points or cracking multiplier.
 
 ## Scoring
 
@@ -166,7 +180,7 @@ An AI puzzle creator drafts each day's puzzle from the current admin settings, a
 
 ## Tunable variables (admin panel)
 
-The admin panel holds 36 settings in two sets: 25 gameplay settings read at play time, and 11 puzzle-creation and pipeline settings.
+The admin panel holds 42 settings in two sets: 31 gameplay settings read at play time, and 11 puzzle-creation and pipeline settings.
 
 ### Gameplay settings
 
@@ -199,6 +213,12 @@ A change here applies to every puzzle the next time it is played, including arch
 | Scoring | `round_clear_bonus` | 200 | 0 to 2000 | Bonus for a round clear |
 | Matching | `accept_threshold` | 0.4 | 0 to 1 | Fit score at or above which a tap is correct. Lower is more generous |
 | Matching | `reject_ceiling` | 0.15 | 0 to `accept_threshold` | Fit score at or below which a word is clearly wrong. Words in between are kept out of puzzles; equal values mean no gap |
+| Feedback | `sound_volume` | 60 | 0 to 100 | Game sound volume. Players can still mute on their own device |
+| Feedback | `warning_ticks` | on | on / off | A clock tick that speeds up while the timer bar is red |
+| Feedback | `streak_callout_every` | 5 | 0 (off) to 50 | Celebrate every this many correct taps in a row, and at the multiplier cap |
+| Feedback | `streak_break_min` | 3 | 1 to 50 | Shortest streak that shows a breaking multiplier when lost |
+| Feedback | `confetti_pieces` | 40 | 0 (off) to 150 | Confetti burst on a round clear |
+| Feedback | `score_countup_ms` | 500 | 0 to 2000 | Time for the score to count up to its new value |
 
 ### Puzzle-creation settings
 
