@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque } from "next/font/google";
+import { BRAND } from "@/lib/brand";
 import "./globals.css";
 
 const font = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-game" });
 
 export const metadata: Metadata = {
-  title: "Word Tap",
-  description: "A daily category game: tap every word that fits before the bar runs out.",
+  title: BRAND.name,
+  description: BRAND.tagline,
 };
 
 export const viewport: Viewport = {

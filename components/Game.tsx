@@ -9,11 +9,14 @@ import Leaderboard from "./Leaderboard";
 import Countdown from "./Countdown";
 import FitWord from "./FitWord";
 import HowToPlay from "./HowToPlay";
+import SiteHeader from "./SiteHeader";
 
 const FINAL_PAUSE_MS = 1600;
 
 interface Props {
   puzzleId: number;
+  /** Puzzle number in the order puzzles first ran; null for an admin playtest of an unscheduled puzzle. */
+  number: number | null;
   day: string;
   dayLabel: string;
   isToday: boolean;
@@ -288,12 +291,12 @@ function ReadyScreen(props: Props & { previous: PlayedSummary | null; onStart: (
     } catch {}
   }, []);
   return (
+    <>
+    {!props.admin && <SiteHeader active={props.isToday ? "today" : "puzzles"} />}
     <div className="card-screen">
       <div className="card">
-        <p className="eyebrow">
-          {props.isToday ? "Today's puzzle" : "Puzzle"} · {props.dayLabel}
-        </p>
-        <h1 className="title">Word Tap</h1>
+        <p className="eyebrow">{eyebrow(props)}</p>
+        <h1 className="title">{props.isToday ? "Today's puzzle" : props.number ? `Puzzle ${props.number}` : "Puzzle"}</h1>
         <p className="lede">Tap the words that fit the category before time runs out.</p>
         {props.previous && (
           <p className="muted">
@@ -319,14 +322,21 @@ function ReadyScreen(props: Props & { previous: PlayedSummary | null; onStart: (
           <button type="button" className="link-button" onClick={() => setHelp(true)}>
             How to play
           </button>
-          <a className="quiet-link" href="/archive">
-            Past puzzles
-          </a>
+          {props.isToday ? (
+            <a className="quiet-link" href="/puzzles">
+              Play other puzzles
+            </a>
+          ) : (
+            <a className="quiet-link" href="/">
+              Today&apos;s puzzle
+            </a>
+          )}
         </div>
       </div>
       {props.previous && <Leaderboard puzzleId={props.puzzleId} />}
       {help && <HowToPlay settings={props.settings} rounds={props.content.rounds.length} onClose={closeHelp} />}
     </div>
+    </>
   );
 }
 
@@ -336,10 +346,12 @@ function EndScreen(props: Props & { game: EngineGame; result: { ranked: boolean;
   const reason =
     st.endReason === "quit" ? "You left early." : st.endReason === "too_thin" ? "The board ran out of words." : "Puzzle complete!";
   return (
+    <>
+    {!props.admin && <SiteHeader active={props.isToday ? "today" : "puzzles"} />}
     <div className="card-screen">
       <div className="card">
         <p className="eyebrow">
-          {reason} · {props.dayLabel}
+          {reason} · {props.admin ? props.dayLabel : props.isToday ? "Today's puzzle" : props.number ? `Puzzle ${props.number}` : "Puzzle"}
         </p>
         <div className="slam">{st.score}</div>
         <p className="slam-label">points</p>
@@ -363,8 +375,8 @@ function EndScreen(props: Props & { game: EngineGame; result: { ranked: boolean;
           <button className="primary" onClick={props.onAgain}>
             Play again
           </button>
-          <a className="button-quiet" href="/archive">
-            Past puzzles
+          <a className="button-quiet" href="/puzzles">
+            More puzzles
           </a>
         </div>
       </div>
@@ -400,7 +412,14 @@ function EndScreen(props: Props & { game: EngineGame; result: { ranked: boolean;
         <p className="muted small">Green: found. Grey: matched the category but left untapped.</p>
       </div>
     </div>
+    </>
   );
+}
+
+function eyebrow(props: Props): string {
+  if (props.admin) return props.dayLabel;
+  if (props.isToday) return props.number ? `#${props.number} · ${props.dayLabel}` : props.dayLabel;
+  return "From the puzzle archive";
 }
 
 function Stat({ n, label }: { n: number | string; label: string }) {

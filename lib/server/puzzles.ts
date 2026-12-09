@@ -1,5 +1,5 @@
 import "server-only";
-import { desc, eq, isNull, lte, sql } from "drizzle-orm";
+import { eq, isNull, sql } from "drizzle-orm";
 import { db, schema } from "../db/client.ts";
 import type { PuzzleContent } from "../game/types.ts";
 import { type FallbackCandidate, pickFallback } from "../puzzles/fallback.ts";
@@ -60,31 +60,43 @@ export async function previewFallback(day: string) {
 }
 
 /**
- * The puzzle for a date, filling the date if it is empty (only for today or
- * earlier). Order: the schedule; else an accepted puzzle chosen by
- * pickFallback (see lib/puzzles/fallback.ts). Drafts never run on their own.
+ * The puzzle for a date, filling the date if it is empty (only for today:
+ * an old date nobody opened stays empty, so a stray /day/<old date> link can't
+ * rerun a puzzle there and renumber the puzzle list). Order: the schedule;
+ * else an accepted puzzle chosen by pickFallback (see lib/puzzles/fallback.ts).
+ * Drafts never run on their own.
  */
 export async function puzzleForDay(day: string): Promise<PuzzleRow | null> {
   const existing = await scheduledPuzzleId(day);
   if (existing) return getPuzzle(existing);
-  if (day > todayET()) return null;
+  if (day !== todayET()) return null;
   const pick = await previewFallback(day);
   if (!pick) return null;
   return getPuzzle(await scheduleDay(day, pick.id, pick.filledBy));
 }
 
-/** Dates a player may open, newest first. */
-export async function playableDays(includeFuture: boolean, limit = 60) {
+export interface AvailablePuzzle {
+  puzzleId: number;
+  /** 1 for the first puzzle that ever ran, counting up in the order puzzles first ran. */
+  number: number;
+  /** The date it first ran; its page is /day/<firstDay>. */
+  firstDay: string;
+  /** It is today's puzzle (possibly a rerun). */
+  today: boolean;
+}
+
+/**
+ * Puzzles a player may open, numbered by when each first ran, newest first.
+ * A puzzle that ran on several dates (the fallback can rerun one) appears once.
+ * Future dates are only included for beta testers and admins.
+ */
+export async function availablePuzzles(includeFuture: boolean): Promise<AvailablePuzzle[]> {
   const today = todayET();
-  const S = schema.schedule;
-  const rows = await db()
-    .select({ day: S.day, puzzleId: S.puzzleId, theme: schema.puzzles.theme })
-    .from(S)
-    .innerJoin(schema.puzzles, eq(schema.puzzles.id, S.puzzleId))
-    .where(includeFuture ? undefined : lte(S.day, today))
-    .orderBy(desc(S.day))
-    .limit(limit);
-  return rows;
+  const rows = (await db().execute(sql`
+    select puzzle_id, min(day)::text as first_day, bool_or(day = ${today}::date) as today from schedule
+    ${includeFuture ? sql`` : sql`where day <= ${today}::date`}
+    group by puzzle_id order by first_day, puzzle_id`)) as unknown as { puzzle_id: number; first_day: string; today: boolean }[];
+  return rows.map((r, i) => ({ puzzleId: r.puzzle_id, number: i + 1, firstDay: r.first_day, today: !!r.today })).reverse();
 }
 
 export async function recordUsage(content: PuzzleContent, day: string) {

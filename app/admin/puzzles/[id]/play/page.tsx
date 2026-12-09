@@ -24,7 +24,7 @@ export default async function Playtest({ params }: { params: Promise<{ id: strin
       <div style={{ position: "fixed", top: 8, right: 8, zIndex: 10, background: "rgba(29,26,46,0.85)", color: "#fff", padding: "4px 10px", borderRadius: 999, fontSize: 12, maxWidth: "60vw", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
         {p.content.rounds.map((r, i) => `${i + 1}. ${r.category}`).join("  ·  ")}
       </div>
-      <Game puzzleId={p.id} day={day} dayLabel={`Playtest #${p.id} · ${formatDay(day)}`} isToday={false} content={p.content} settings={gameplay} admin />
+      <Game puzzleId={p.id} number={null} day={day} dayLabel={`Playtest #${p.id} · ${formatDay(day)}`} isToday={false} content={p.content} settings={gameplay} admin />
     </>
   );
 }

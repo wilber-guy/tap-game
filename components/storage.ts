@@ -57,3 +57,10 @@ export function savePlayed(puzzleId: number, s: PlayedSummary) {
     /* ignore */
   }
 }
+export function loadAllPlayed(): Record<string, PlayedSummary> {
+  try {
+    return JSON.parse(read("wordtap.played.v1") ?? "{}") as Record<string, PlayedSummary>;
+  } catch {
+    return {};
+  }
+}
