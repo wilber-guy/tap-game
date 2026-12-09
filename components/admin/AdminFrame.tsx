@@ -4,6 +4,7 @@ import { spendToday } from "@/lib/server/admin";
 
 const TABS = [
   { key: "puzzles", label: "Puzzles", href: "/admin/puzzles" },
+  { key: "schedule", label: "Schedule", href: "/admin/schedule" },
   { key: "create", label: "Create", href: "/admin/create" },
   { key: "settings", label: "Settings", href: "/admin/settings" },
   { key: "players", label: "Players", href: "/admin/players" },

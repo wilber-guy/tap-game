@@ -11,7 +11,7 @@ import { validatePuzzle } from "@/lib/puzzles/validate";
 import { hasApiKey } from "@/lib/server/ai";
 import { runDraftJob, runningDrafts } from "@/lib/server/draft";
 import { requireAdmin } from "@/lib/server/gate";
-import { getPuzzle, recordUsage } from "@/lib/server/puzzles";
+import { getPuzzle, recordUsage, syncStatuses } from "@/lib/server/puzzles";
 import { getSettings, saveSettings } from "@/lib/server/settings";
 import {
   CREATION_DEFS,
@@ -24,7 +24,7 @@ import {
   type CreationSettings,
   type GameplaySettings,
 } from "@/lib/settings-defs";
-import { addDays, isDay, todayET } from "@/lib/time";
+import { isDay, todayET } from "@/lib/time";
 
 export type ActionResult = { ok: boolean; message: string };
 
@@ -107,7 +107,7 @@ export async function savePuzzleAction(id: number, content: PuzzleContent, meta:
     .set({ content: clean, theme: meta.theme.trim(), notes: meta.notes, targetDate: meta.targetDate || null, problems: v.problems, warnings: v.warnings, updatedAt: sql`now()`, ...(p.source === "seed" ? { source: "manual" as const } : {}) })
     .where(eq(schema.puzzles.id, id));
   revalidatePath(`/admin/puzzles/${id}`);
-  return { ok: true, message: v.problems.length ? `Saved, with ${v.problems.length} problem(s) to fix before it can be approved.` : "Saved. It passes every check.", ...v };
+  return { ok: true, message: v.problems.length ? `Saved, with ${v.problems.length} problem(s) to fix before it can be accepted.` : "Saved. It passes every check.", ...v };
 }
 
 /** Keep content consistent: fits sized to rounds, start/deck only reference existing words. */
@@ -143,46 +143,56 @@ export async function relayoutPuzzleAction(id: number): Promise<ActionResult> {
   return { ok: true, message: "New starting board and deck order made." };
 }
 
-export async function setStatusAction(id: number, status: "draft" | "approved"): Promise<ActionResult> {
+function refreshPuzzlePages(id?: number) {
+  if (id) revalidatePath(`/admin/puzzles/${id}`);
+  revalidatePath("/admin/puzzles");
+  revalidatePath("/admin/schedule");
+}
+
+/** Accept a draft into the pool, or send a puzzle back to draft (which takes it off today and later dates). */
+export async function setStatusAction(id: number, status: "draft" | "accepted"): Promise<ActionResult> {
   await requireAdmin();
   const p = await getPuzzle(id);
   if (!p) return { ok: false, message: "That puzzle no longer exists." };
-  if (status === "approved") {
+  if (status === "accepted") {
     const v = await revalidate(p.content);
-    if (v.problems.length) return { ok: false, message: "Fix the problems listed before approving." };
-    if (!p.targetDate) return { ok: false, message: "Give it a date before approving." };
-  }
-  if (status === "draft") {
-    // Unpublishing removes it from today and later days.
+    if (v.problems.length) return { ok: false, message: "Fix the problems listed before accepting." };
+    await db().update(schema.puzzles).set({ status: "accepted", problems: v.problems, warnings: v.warnings, updatedAt: sql`now()` }).where(eq(schema.puzzles.id, id));
+  } else {
     await db().execute(sql`delete from schedule where puzzle_id = ${id} and day >= ${todayET()}::date`);
+    await db().update(schema.puzzles).set({ status: "draft", updatedAt: sql`now()` }).where(eq(schema.puzzles.id, id));
   }
-  await db().update(schema.puzzles).set({ status, updatedAt: sql`now()` }).where(eq(schema.puzzles.id, id));
-  revalidatePath(`/admin/puzzles/${id}`);
-  revalidatePath("/admin/puzzles");
-  return { ok: true, message: status === "approved" ? "Approved. It goes live on its date." : "Back to draft." };
+  await syncStatuses();
+  refreshPuzzlePages(id);
+  return { ok: true, message: status === "accepted" ? "Accepted. Schedule it for a date, or the fallback can use it on an empty day." : "Back to draft. It won't run until it's accepted again." };
 }
 
+/** Put a puzzle on a date (today or later), replacing whatever was there. Scheduling a draft accepts it. */
 export async function scheduleAction(id: number, day: string): Promise<ActionResult> {
   await requireAdmin();
   if (!isDay(day)) return { ok: false, message: "Enter the date as YYYY-MM-DD." };
+  if (day < todayET()) return { ok: false, message: "Pick today or a later date. Past dates keep what ran." };
   const p = await getPuzzle(id);
   if (!p) return { ok: false, message: "That puzzle no longer exists." };
-  if (p.problems.length) return { ok: false, message: "Fix the problems listed before scheduling." };
+  const v = await revalidate(p.content);
+  if (v.problems.length) return { ok: false, message: "Fix the problems listed before scheduling." };
   await db().execute(sql`
     insert into schedule (day, puzzle_id, filled_by) values (${day}::date, ${id}, 'admin')
     on conflict (day) do update set puzzle_id = excluded.puzzle_id, filled_by = 'admin', created_at = now()`);
-  await db().update(schema.puzzles).set({ status: "published", targetDate: p.targetDate ?? day, updatedAt: sql`now()` }).where(eq(schema.puzzles.id, id));
+  await db().update(schema.puzzles).set({ status: "scheduled", targetDate: p.targetDate ?? day, updatedAt: sql`now()` }).where(eq(schema.puzzles.id, id));
+  await syncStatuses();
   await recordUsage(p.content, day);
-  revalidatePath(`/admin/puzzles/${id}`);
-  revalidatePath("/admin/puzzles");
+  refreshPuzzlePages(id);
   return { ok: true, message: `Scheduled for ${day}.` };
 }
 
 export async function unscheduleDayAction(day: string): Promise<ActionResult> {
   await requireAdmin();
   if (!isDay(day)) return { ok: false, message: "Bad date." };
+  if (day < todayET()) return { ok: false, message: "Past dates keep what ran." };
   await db().execute(sql`delete from schedule where day = ${day}::date`);
-  revalidatePath("/admin/puzzles");
+  await syncStatuses();
+  refreshPuzzlePages();
   return { ok: true, message: `${day} cleared.` };
 }
 
@@ -192,7 +202,7 @@ export async function deletePuzzleAction(id: number): Promise<ActionResult> {
   if (n > 0) return { ok: false, message: "This puzzle has plays, so it can't be deleted. Move it back to draft instead." };
   await db().execute(sql`delete from schedule where puzzle_id = ${id}`);
   await db().delete(schema.puzzles).where(eq(schema.puzzles.id, id));
-  revalidatePath("/admin/puzzles");
+  refreshPuzzlePages();
   redirect("/admin/puzzles");
 }
 
@@ -254,15 +264,25 @@ export async function dismissJobAction(id: string): Promise<ActionResult> {
   return { ok: true, message: "Dismissed." };
 }
 
-export async function newBlankPuzzleAction(): Promise<void> {
+/** Start a hand-made puzzle from the Create page. It starts as a draft. */
+export async function newBlankPuzzleAction(form: FormData): Promise<void> {
   await requireAdmin();
   const { creation } = await getSettings();
-  const rounds = Array.from({ length: creation.rounds_per_puzzle }, (_, i) => ({ category: `Category ${i + 1}` }));
+  const theme = String(form.get("theme") ?? "").trim().slice(0, 120) || "New puzzle";
+  const rawDate = String(form.get("targetDate") ?? "");
+  const targetDate = isDay(rawDate) ? rawDate : null;
+  const cats = String(form.get("categories") ?? "")
+    .split(/\n|,/)
+    .map((c) => c.trim())
+    .filter(Boolean)
+    .slice(0, 30);
+  const n = cats.length || creation.rounds_per_puzzle;
+  const rounds = Array.from({ length: n }, (_, i) => ({ category: cats[i] ?? `Category ${i + 1}` }));
   const content = layoutPuzzle({ rounds, words: [] }, creation.grid_rows, creation.grid_cols, String(Date.now()));
   const v = await revalidate(content);
   const [p] = await db()
     .insert(schema.puzzles)
-    .values({ status: "draft", targetDate: addDays(todayET(), 1), theme: "New puzzle", source: "manual", content, problems: v.problems, warnings: v.warnings })
+    .values({ status: "draft", targetDate, theme, source: "manual", content, problems: v.problems, warnings: v.warnings })
     .returning({ id: schema.puzzles.id });
   redirect(`/admin/puzzles/${p.id}`);
 }

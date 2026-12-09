@@ -7,7 +7,7 @@ import ScheduleForm from "@/components/admin/ScheduleForm";
 import { deletePuzzleAction, duplicatePuzzleAction, relayoutPuzzleAction, setStatusAction } from "@/app/admin/actions";
 import { adminGate } from "@/lib/server/admin-gate";
 import { puzzleStats } from "@/lib/server/admin";
-import { getPuzzle } from "@/lib/server/puzzles";
+import { getPuzzle, syncStatuses } from "@/lib/server/puzzles";
 import { getSettings } from "@/lib/server/settings";
 import { db } from "@/lib/db/client";
 import { sql } from "drizzle-orm";
@@ -22,6 +22,7 @@ export default async function PuzzlePage({ params }: { params: Promise<{ id: str
   if (gate) return gate;
   const id = Number(raw);
   if (!Number.isInteger(id)) notFound();
+  await syncStatuses();
   const p = await getPuzzle(id);
   if (!p) notFound();
   const [{ gameplay }, stats, days] = await Promise.all([
@@ -36,6 +37,9 @@ export default async function PuzzlePage({ params }: { params: Promise<{ id: str
         <h1 style={{ marginRight: "auto" }}>
           Puzzle #{p.id} <span className="muted" style={{ fontWeight: 400 }}>{p.theme}</span>
         </h1>
+        <Link className="abtn quiet" href="/admin/puzzles">
+          All puzzles
+        </Link>
         <Link className="abtn" href={`/admin/puzzles/${p.id}/play`}>
           Playtest
         </Link>
@@ -49,7 +53,15 @@ export default async function PuzzlePage({ params }: { params: Promise<{ id: str
         </div>
         <p style={{ margin: 0 }}>
           {days.length ? (
-            <>Runs on {days.map((d) => `${formatDay(d.day)}${d.day === today ? " (today)" : ""}${d.filled_by !== "admin" ? ` (${d.filled_by})` : ""}`).join(", ")}.</>
+            <>
+              {[
+                ["Ran on", days.filter((d) => d.day < today)],
+                ["Scheduled for", days.filter((d) => d.day >= today)],
+              ]
+                .filter(([, list]) => list.length)
+                .map(([label, list]) => `${label} ${(list as typeof days).map((d) => `${formatDay(d.day)}${d.day === today ? " (today)" : ""}${d.filled_by !== "admin" ? ` (${d.filled_by})` : ""}`).join(", ")}.`)
+                .join(" ")}
+            </>
           ) : (
             <span className="muted">Not on any date yet.</span>
           )}{" "}
@@ -57,7 +69,7 @@ export default async function PuzzlePage({ params }: { params: Promise<{ id: str
         </p>
         {p.problems.length > 0 && (
           <>
-            <strong className="bad">Fix before approving</strong>
+            <strong className="bad">Fix before accepting</strong>
             <ul className="problems">
               {p.problems.slice(0, 30).map((x) => (
                 <li key={x}>{x}</li>
@@ -74,9 +86,9 @@ export default async function PuzzlePage({ params }: { params: Promise<{ id: str
           </ul>
         )}
         <div className="actions">
-          {p.status === "draft" && <ActionButton className="abtn small" run={setStatusAction.bind(null, id, "approved")} label="Approve for its date" />}
+          {p.status === "draft" && <ActionButton className="abtn small" run={setStatusAction.bind(null, id, "accepted")} label="Accept" />}
           {p.status !== "draft" && <ActionButton run={setStatusAction.bind(null, id, "draft")} label="Back to draft" confirm="Removes it from today and later dates. Sure?" />}
-          <ScheduleForm id={id} defaultDay={p.targetDate ?? today} />
+          <ScheduleForm id={id} defaultDay={p.targetDate && p.targetDate >= today ? p.targetDate : today} min={today} />
           <ActionButton run={relayoutPuzzleAction.bind(null, id)} label="New layout" confirm="Reshuffle board and deck?" />
           <ActionButton run={duplicatePuzzleAction.bind(null, id)} label="Duplicate" />
           <ActionButton className="abtn danger small" run={deletePuzzleAction.bind(null, id)} label="Delete" confirm="Delete for good?" />

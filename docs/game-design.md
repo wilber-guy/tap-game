@@ -124,7 +124,7 @@ Each puzzle is self-contained: it stores its own words, categories and fit score
 | --- | --- | --- |
 | Word | text, last used date, times used | Shared vocabulary that grows as puzzles are made. Tracks reuse |
 | Category | label, last used date, words used last time | A category and when it last ran, to enforce its cooldown |
-| Puzzle | date, status (draft, approved, published), structure snapshot | One day's game. The snapshot holds grid size and round count |
+| Puzzle | made-for date, status (draft, accepted, scheduled), structure snapshot | One day's game. The snapshot holds grid size and round count |
 | Puzzle round | puzzle, order, category, duration override | One round and its category |
 | Puzzle word | puzzle, word, starting slot or deck position, round, lifespan offset | Every word the puzzle uses: where it starts, or where it sits in the deck |
 | Puzzle fit | puzzle, word, category, fit (0 to 1) | How well each word fits each category in this puzzle |
@@ -155,13 +155,16 @@ An AI puzzle creator drafts each day's puzzle from the current admin settings, a
 6. **Score.** Every word is scored 0 to 1 against every category. Words in the arguable zone are swapped out.
 7. **Lay out.** The creator fixes the starting board (word and slot) and the deck order, adding `round_deck_size` words per round (default 12).
 8. **Validate.** Automatic checks: every round can reach `min_matches_at_round_start`, the board stays above `min_live_tiles` in both refill modes, cooldowns hold, no arguable words remain.
-9. **Review.** The draft appears in the admin panel, where an admin can swap categories or words, adjust scores, reorder, and approve.
+9. **Review.** The draft appears in the admin panel, where an admin can swap categories or words, adjust scores, reorder, and accept it.
+10. **Schedule.** An accepted puzzle goes on a date from the Schedule tab or the puzzle's page.
 
-**Fallback.** A date never shows "no puzzle". If no puzzle is approved when the date arrives, the newest draft that passed validation is published automatically. If there is no valid draft, the least recently played past puzzle runs again.
+**Statuses.** Draft: not reviewed, never runs on its own. Accepted: reviewed, passes every check, and is in the pool. Scheduled: accepted and on the schedule for today or a later date; once its last date has passed it is accepted again.
+
+**Fallback.** If a date arrives with nothing scheduled, an accepted puzzle fills it. With `fallback_order` at its default (`unrun_first`): an accepted puzzle that has never run (one made for that date first, then the oldest), else the accepted puzzle that ran longest ago. `rerun_first` reverses the two. Drafts never run on their own, so keep some accepted puzzles in the pool; the Schedule tab warns when there are none.
 
 ## Tunable variables (admin panel)
 
-The admin panel holds 35 settings in two sets: 25 gameplay settings read at play time, and 10 puzzle-creation settings read when a puzzle is built.
+The admin panel holds 36 settings in two sets: 25 gameplay settings read at play time, and 11 puzzle-creation and pipeline settings.
 
 ### Gameplay settings
 
@@ -211,6 +214,7 @@ A change here affects puzzles created afterwards. Grid size and round count are 
 | Reuse | `category_new_words_pct` | 30 | 0 to 100 | Share of a returning category's words that must be new to it |
 | Reuse | `word_cooldown_days` | 0 | 0 to 30 | Days before a word can repeat |
 | Pipeline | `puzzle_buffer_days` | 14 | 1 to 60 | Future dates the creator keeps drafted |
+| Pipeline | `fallback_order` | unrun_first | unrun_first / rerun_first | Which accepted puzzle fills a date with nothing scheduled |
 
 Validation the admin panel should enforce: `timer_warning_s` below `round_duration_s`; `incorrect_fade_ms` above `correct_fade_ms`; `reject_ceiling` at or below `accept_threshold`; `matches_per_round` at least `min_matches_at_round_start`.
 

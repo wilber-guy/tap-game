@@ -1,0 +1,1 @@
+CREATE INDEX "schedule_puzzle" ON "schedule" USING btree ("puzzle_id");

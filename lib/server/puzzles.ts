@@ -1,8 +1,10 @@
 import "server-only";
-import { and, asc, desc, eq, isNull, lte, sql } from "drizzle-orm";
+import { desc, eq, isNull, lte, sql } from "drizzle-orm";
 import { db, schema } from "../db/client.ts";
 import type { PuzzleContent } from "../game/types.ts";
+import { type FallbackCandidate, pickFallback } from "../puzzles/fallback.ts";
 import { todayET } from "../time.ts";
+import { getSettings } from "./settings.ts";
 
 export type PuzzleRow = typeof schema.puzzles.$inferSelect;
 
@@ -18,10 +20,7 @@ export async function scheduledPuzzleId(day: string): Promise<number | null> {
 
 async function scheduleDay(day: string, puzzleId: number, filledBy: string) {
   await db().insert(schema.schedule).values({ day, puzzleId, filledBy }).onConflictDoNothing();
-  await db()
-    .update(schema.puzzles)
-    .set({ status: "published", updatedAt: sql`now()` })
-    .where(eq(schema.puzzles.id, puzzleId));
+  await syncStatuses();
   // Count words and categories as used on this day.
   const p = await getPuzzle(puzzleId);
   if (p) await recordUsage(p.content, day);
@@ -29,44 +28,49 @@ async function scheduleDay(day: string, puzzleId: number, filledBy: string) {
 }
 
 /**
+ * Keep accepted and scheduled in step with the schedule: a reviewed puzzle is
+ * "scheduled" while it has a date today or later, and "accepted" otherwise.
+ * Drafts are never touched.
+ */
+export async function syncStatuses() {
+  const today = todayET();
+  await db().execute(sql`
+    update puzzles p set status = x.want
+    from (
+      select q.id, case when exists (select 1 from schedule s where s.puzzle_id = q.id and s.day >= ${today}::date)
+        then 'scheduled' else 'accepted' end as want
+      from puzzles q where q.status <> 'draft'
+    ) x
+    where p.id = x.id and p.status <> x.want`);
+}
+
+/** Every accepted puzzle with the latest date it ran on, for the fallback. */
+export async function fallbackCandidates(): Promise<FallbackCandidate[]> {
+  const rows = (await db().execute(sql`
+    select p.id, p.status, p.target_date::text as target_date, jsonb_array_length(p.problems)::int as problems,
+      (select max(s.day)::text from schedule s where s.puzzle_id = p.id) as last_run
+    from puzzles p where p.status = 'accepted'`)) as unknown as { id: number; status: string; target_date: string | null; problems: number; last_run: string | null }[];
+  return rows.map((r) => ({ id: r.id, status: r.status, targetDate: r.target_date, problems: r.problems, lastRun: r.last_run }));
+}
+
+/** What the fallback would put on an empty day right now. */
+export async function previewFallback(day: string) {
+  const { creation } = await getSettings();
+  return pickFallback(await fallbackCandidates(), day, creation.fallback_order);
+}
+
+/**
  * The puzzle for a date, filling the date if it is empty (only for today or
- * earlier). Order: the schedule; an approved or published puzzle made for
- * that date; the newest draft that passed validation; the least recently
- * run past puzzle.
+ * earlier). Order: the schedule; else an accepted puzzle chosen by
+ * pickFallback (see lib/puzzles/fallback.ts). Drafts never run on their own.
  */
 export async function puzzleForDay(day: string): Promise<PuzzleRow | null> {
   const existing = await scheduledPuzzleId(day);
   if (existing) return getPuzzle(existing);
   if (day > todayET()) return null;
-
-  const d = db();
-  const P = schema.puzzles;
-  const [approved] = await d
-    .select()
-    .from(P)
-    .where(and(eq(P.targetDate, day), sql`${P.status} in ('approved','published')`))
-    .orderBy(desc(P.updatedAt))
-    .limit(1);
-  if (approved) return getPuzzle(await scheduleDay(day, approved.id, "admin"));
-
-  const [draft] = await d
-    .select()
-    .from(P)
-    .where(and(eq(P.status, "draft"), sql`jsonb_array_length(${P.problems}) = 0`, sql`(${P.targetDate} = ${day} or ${P.targetDate} is null or ${P.targetDate} < ${day})`))
-    .orderBy(sql`${P.targetDate} = ${day} desc`, desc(P.createdAt))
-    .limit(1);
-  if (draft) return getPuzzle(await scheduleDay(day, draft.id, "auto-draft"));
-
-  const [rerun] = await d
-    .select({ id: P.id, last: sql<string>`max(${schema.schedule.day})` })
-    .from(P)
-    .innerJoin(schema.schedule, eq(schema.schedule.puzzleId, P.id))
-    .where(lte(schema.schedule.day, day))
-    .groupBy(P.id)
-    .orderBy(asc(sql`max(${schema.schedule.day})`))
-    .limit(1);
-  if (rerun) return getPuzzle(await scheduleDay(day, rerun.id, "rerun"));
-  return null;
+  const pick = await previewFallback(day);
+  if (!pick) return null;
+  return getPuzzle(await scheduleDay(day, pick.id, pick.filledBy));
 }
 
 /** Dates a player may open, newest first. */
