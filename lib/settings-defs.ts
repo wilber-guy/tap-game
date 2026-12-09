@@ -41,6 +41,12 @@ export const GAMEPLAY_DEFS = [
   { key: "round_clear_bonus", group: "Scoring", kind: "int", default: 200, min: 0, max: 2000, help: "Bonus for a round clear" },
   { key: "accept_threshold", group: "Matching", kind: "float", default: 0.4, min: 0, max: 1, step: 0.05, help: "Fit score at or above which a tap is correct. Lower is more generous" },
   { key: "reject_ceiling", group: "Matching", kind: "float", default: 0.15, min: 0, max: 1, step: 0.05, help: "Fit score at or below which a word is clearly wrong. Words in between are kept out of puzzles" },
+  { key: "sound_volume", group: "Feedback", kind: "int", default: 60, min: 0, max: 100, step: 5, help: "Game sound volume. Players can still mute on their own device" },
+  { key: "warning_ticks", group: "Feedback", kind: "bool", default: true, help: "A clock tick that speeds up while the timer bar is red" },
+  { key: "streak_callout_every", group: "Feedback", kind: "int", default: 5, min: 0, max: 50, help: "Celebrate every this many correct taps in a row, and at the multiplier cap (0 turns call-outs off)" },
+  { key: "streak_break_min", group: "Feedback", kind: "int", default: 3, min: 1, max: 50, help: "Shortest streak that shows a breaking multiplier when lost" },
+  { key: "confetti_pieces", group: "Feedback", kind: "int", default: 40, min: 0, max: 150, help: "Confetti burst on a round clear (0 turns it off)" },
+  { key: "score_countup_ms", group: "Feedback", kind: "int", default: 500, min: 0, max: 2000, step: 50, help: "Time for the score to count up to its new value" },
 ] as const satisfies readonly SettingDef[];
 
 export const CREATION_DEFS = [
