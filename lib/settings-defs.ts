@@ -54,6 +54,7 @@ export const CREATION_DEFS = [
   { key: "category_new_words_pct", group: "Reuse", kind: "int", default: 30, min: 0, max: 100, help: "Share of a returning category's words that must be new to it" },
   { key: "word_cooldown_days", group: "Reuse", kind: "int", default: 0, min: 0, max: 30, help: "Days before a word can repeat" },
   { key: "puzzle_buffer_days", group: "Pipeline", kind: "int", default: 14, min: 1, max: 60, help: "Future dates the creator keeps drafted" },
+  { key: "fallback_order", group: "Pipeline", kind: "enum", default: "unrun_first", options: ["unrun_first", "rerun_first"], help: "When a day arrives with nothing scheduled, an accepted puzzle fills it. Unrun first: an accepted puzzle that has never run, else the one that ran longest ago. Rerun first: the reverse. Drafts never run on their own" },
 ] as const satisfies readonly SettingDef[];
 
 type DefValue<D> = D extends { kind: "bool" } ? boolean : D extends { kind: "enum"; options: readonly (infer O)[] } ? O : number;

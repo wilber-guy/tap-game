@@ -48,7 +48,13 @@ export const categories = pgTable(
   (t) => [uniqueIndex("categories_label_lower").on(sql`lower(${t.label})`)],
 );
 
-export type PuzzleStatus = "draft" | "approved" | "published";
+/**
+ * draft: not reviewed yet; never runs on its own.
+ * accepted: reviewed and in the pool; the fallback may run it.
+ * scheduled: accepted and on the schedule for today or a later date.
+ */
+export type PuzzleStatus = "draft" | "accepted" | "scheduled";
+export const PUZZLE_STATUSES = ["draft", "accepted", "scheduled"] as const;
 
 /**
  * One puzzle. Self-contained: `content` holds its grid size, rounds and
@@ -71,15 +77,19 @@ export const puzzles = pgTable("puzzles", {
 });
 
 /** Which puzzle runs on which date. A puzzle may run on several dates (reruns). */
-export const schedule = pgTable("schedule", {
-  day: date("day").primaryKey(),
-  puzzleId: integer("puzzle_id")
-    .notNull()
-    .references(() => puzzles.id),
-  /** admin, auto-draft (unreviewed draft published as fallback) or rerun. */
-  filledBy: text("filled_by").notNull().default("admin"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const schedule = pgTable(
+  "schedule",
+  {
+    day: date("day").primaryKey(),
+    puzzleId: integer("puzzle_id")
+      .notNull()
+      .references(() => puzzles.id),
+    /** admin, fallback (an accepted puzzle that had not run) or rerun. Older rows may say auto-draft. */
+    filledBy: text("filled_by").notNull().default("admin"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("schedule_puzzle").on(t.puzzleId)],
+);
 
 export const players = pgTable("players", {
   id: text("id").primaryKey(),

@@ -65,7 +65,7 @@ async function main() {
         const v = validatePuzzle(content, gameplay, creation);
         const [p] = await sql`
           insert into puzzles (status, target_date, theme, notes, source, content, problems, warnings)
-          values ('published', ${s.date}, ${s.theme}, 'Hand-written test puzzle.', 'seed',
+          values ('accepted', ${s.date}, ${s.theme}, 'Hand-written test puzzle.', 'seed',
                   ${JSON.stringify(content)}::jsonb, ${JSON.stringify(v.problems)}::jsonb, ${JSON.stringify(v.warnings)}::jsonb)
           returning id`;
         await sql`insert into schedule (day, puzzle_id, filled_by) values (${s.date}, ${p.id}, 'admin') on conflict do nothing`;

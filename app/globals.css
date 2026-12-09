@@ -773,12 +773,67 @@ code {
 .pill.draft {
   background: #fff0c2;
 }
-.pill.approved {
+.pill.accepted {
   background: #dbe9ff;
 }
-.pill.published {
+.pill.scheduled,
+.pill.good {
   background: #dff3e2;
   color: #23803d;
+}
+.status-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.status-tabs a {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #c9d6c7;
+  background: #fff;
+  text-decoration: none;
+  color: inherit;
+  font-size: 14px;
+}
+.status-tabs a span {
+  color: #5e6d61;
+  margin-left: 4px;
+}
+.status-tabs a.on {
+  background: #1d1a2e;
+  border-color: #1d1a2e;
+  color: #fff;
+}
+.status-tabs a.on span {
+  color: #cfd6e0;
+}
+.filter-bar {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  align-items: end;
+}
+.filter-bar .grow {
+  grid-column: span 2;
+}
+.filter-bar .field input,
+.filter-bar .field select {
+  font-size: 14px;
+  padding: 7px 9px;
+  border-radius: 9px;
+}
+.filter-buttons {
+  padding-bottom: 2px;
+}
+.day-row.today td {
+  background: #f6faf5;
+}
+.day-row.past td {
+  color: #5e6d61;
+}
+.fallback-note {
+  background: #f0f5ee;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 0;
 }
 .pill.bad {
   background: #fbe1e7;

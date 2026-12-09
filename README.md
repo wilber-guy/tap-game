@@ -22,8 +22,9 @@ Taps are judged in the browser so they feel instant (each puzzle ships its fit s
 ## Puzzles and the schedule
 
 - A puzzle stores its whole content in `puzzles.content` (grid size, rounds, words with a fit per round, starting board, deck).
-- Statuses: draft, approved (waiting for its date), published (has run). `schedule` maps dates to puzzles.
-- When a date's first player arrives and nothing is scheduled: an approved puzzle for that date, else the newest draft that passes every check, else a rerun of the least recently played puzzle.
+- Statuses: draft (not reviewed), accepted (reviewed, in the pool), scheduled (on a date from today on; goes back to accepted once its dates pass). `schedule` maps dates to puzzles.
+- When a date's first player arrives and nothing is scheduled, an accepted puzzle fills it (`lib/puzzles/fallback.ts`): by default one that has never run, else the one that ran longest ago. Drafts never run on their own.
+- Admin tabs: Puzzles (every puzzle, with filters and search), Schedule (calendar plus the accepted and scheduled pool), Create (AI drafts and hand-made puzzles).
 - AI drafts run in the background after the admin presses Draft (Next.js `after()`), with progress in `jobs` and every paid call in `usage_ledger`.
 
 ## Environment variables
