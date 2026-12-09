@@ -1,6 +1,12 @@
 // Game sounds, synthesized with Web Audio so there are no files to load and
 // nothing to lag on rapid taps. Browsers (iPhone Safari especially) only allow
 // audio after a user gesture, so call unlock() from a tap or click handler.
+// A document-level listener also unlocks on any touchend or click, since iOS
+// does not count pointerdown as a gesture that may start audio.
+//
+// iPhone Safari mutes Web Audio when the ringer switch is on silent. Setting
+// the page's audio session to "playback" (Safari 16.4+) lets game sounds play
+// like a game app's would; the in-game mute button is the way to silence them.
 
 const MUTE_KEY = "wordtap.muted.v1";
 
@@ -22,8 +28,20 @@ export function isMuted(): boolean {
   return muted;
 }
 
+type AudioSessionNav = Navigator & { audioSession?: { type: string } };
+
+function setSession(type: "playback" | "ambient") {
+  try {
+    const s = (navigator as AudioSessionNav).audioSession;
+    if (s && s.type !== type) s.type = type;
+  } catch {
+    /* not supported */
+  }
+}
+
 export function setMuted(m: boolean) {
   muted = m;
+  if (m) setSession("ambient");
   try {
     localStorage.setItem(MUTE_KEY, m ? "1" : "0");
   } catch {
@@ -48,13 +66,18 @@ export function setVolume(pct: number) {
 /** Create or resume the audio context. Must run inside a user gesture the first time. */
 export function unlock() {
   if (typeof window === "undefined") return;
+  if (!isMuted()) setSession("playback");
   if (!ctx) {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     try {
       ctx = new AC({ latencyHint: "interactive" });
     } catch {
-      return;
+      try {
+        ctx = new AC();
+      } catch {
+        return;
+      }
     }
     master = ctx.createGain();
     master.gain.value = isMuted() ? 0 : volume;
@@ -72,8 +95,22 @@ export function unlock() {
   if (ctx.state !== "running") void ctx.resume().catch(() => {});
 }
 
+// Unlock on any real gesture, and wake the context after the page was hidden
+// or a call interrupted it ("interrupted" state on iOS).
+if (typeof document !== "undefined") {
+  const onGesture = () => unlock();
+  for (const ev of ["touchend", "click", "keydown"]) document.addEventListener(ev, onGesture, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && ctx && ctx.state !== "running") void ctx.resume().catch(() => {});
+  });
+}
+
 function ready(): AudioContext | null {
-  if (!ctx || !master || isMuted() || ctx.state !== "running") return null;
+  if (!ctx || !master || isMuted()) return null;
+  if (ctx.state !== "running") {
+    void ctx.resume().catch(() => {});
+    return null;
+  }
   return ctx;
 }
 

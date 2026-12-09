@@ -14,7 +14,6 @@ import SoundToggle from "./SoundToggle";
 import { playBreak, playChime, playMilestone, playPop, playThud, playTick, setVolume, unlock } from "./sound";
 
 const FINAL_PAUSE_MS = 1600;
-const FLY_MS = 520;
 const CONFETTI_COLORS = ["#ffc53d", "#23803d", "#2f7f8f", "#c9304f", "#7b5cd6", "#ff8a3d"];
 
 interface Props {
@@ -37,21 +36,9 @@ interface Popup {
   born: number;
 }
 
-/** Points flying from a tapped tile into the score. Coordinates are viewport pixels. */
-interface Fly {
-  id: number;
-  x: number;
-  y: number;
-  dx: number;
-  dy: number;
-  text: string;
-  born: number;
-}
-
 interface Callout {
   id: number;
   text: string;
-  sub: string;
 }
 
 interface Confetti {
@@ -79,12 +66,9 @@ export default function Game(props: Props) {
   const popupId = useRef(0);
   const finished = useRef(false);
   const [practice, setPractice] = useState(false);
-  const [flies, setFlies] = useState<Fly[]>([]);
   const [callout, setCallout] = useState<Callout | null>(null);
   const [broken, setBroken] = useState<{ id: number; text: string } | null>(null);
   const [confetti, setConfetti] = useState<Confetti | null>(null);
-  const tileEls = useRef<(HTMLButtonElement | null)[]>([]);
-  const scoreEl = useRef<HTMLSpanElement | null>(null);
   // Streak and multiplier as of the last drain, to spot milestones and breaks.
   const lastStreak = useRef({ streak: 0, multiplier: 1 });
   // Score count-up: animates the shown score from `from` to `to`.
@@ -103,19 +87,12 @@ export default function Game(props: Props) {
     if (!evs.length) return;
     const now = performance.now();
     const add: Popup[] = [];
-    const fly: Fly[] = [];
     const st = g.state;
     const prev = lastStreak.current;
     for (const e of evs) {
       if (e.kind === "correct" && e.slot !== undefined) {
         playPop(st.streak);
-        const from = tileEls.current[e.slot]?.getBoundingClientRect();
-        const to = scoreEl.current?.getBoundingClientRect();
-        if (from && to) {
-          const x = from.left + from.width / 2;
-          const y = from.top + from.height / 2;
-          fly.push({ id: ++popupId.current, x, y, dx: to.left + to.width / 2 - x, dy: to.top + to.height / 2 - y, text: `+${e.points}`, born: now });
-        } else add.push({ id: ++popupId.current, slot: e.slot, text: `+${e.points}`, kind: "good", born: now });
+        add.push({ id: ++popupId.current, slot: e.slot, text: `+${e.points}`, kind: "good", born: now });
       }
       if (e.kind === "wrong" && e.slot !== undefined) {
         add.push({ id: ++popupId.current, slot: e.slot, text: `${e.points}`, kind: "bad", born: now });
@@ -137,7 +114,6 @@ export default function Game(props: Props) {
       if (e.kind === "round_start") setRoundEnd(null);
     }
     if (add.length) setPopups((p) => [...p, ...add]);
-    if (fly.length) setFlies((f) => [...f, ...fly]);
     // Streak call-out: every N in a row, and when the multiplier reaches its cap.
     const every = settings.streak_callout_every;
     if (every > 0 && st.streak > prev.streak) {
@@ -148,7 +124,6 @@ export default function Game(props: Props) {
         setCallout({
           id: ++popupId.current,
           text: hitCap ? "Max streak!" : `${Math.floor(st.streak / every) * every} in a row!`,
-          sub: `x${st.multiplier.toFixed(1)}`,
         });
       }
     }
@@ -205,7 +180,6 @@ export default function Game(props: Props) {
     scoreAnim.current = { from: 0, to: 0, start: 0, shown: 0 };
     tickNext.current = { round: -1, at: 0 };
     setPopups([]);
-    setFlies([]);
     setCallout(null);
     setBroken(null);
     setConfetti(null);
@@ -258,7 +232,6 @@ export default function Game(props: Props) {
       drain();
       warningTick(g);
       setPopups((p) => (p.length && now - p[0].born > 900 ? p.filter((x) => now - x.born <= 900) : p));
-      setFlies((f) => (f.length && now - f[0].born > FLY_MS ? f.filter((x) => now - x.born <= FLY_MS) : f));
       setFrame((f) => f + 1);
       if (g.state.phase === "over") {
         // Let the last round's result show before the end screen.
@@ -347,17 +320,26 @@ export default function Game(props: Props) {
 
   return (
     <div className="play">
+      {callout && <div key={callout.id} className="edge-glow streak" aria-hidden="true" />}
+      {confetti && <div key={confetti.id} className="edge-glow clear" aria-hidden="true" />}
+      <div className="play-head">
       <header className="play-top">
         <div className="hud">
-          <span ref={scoreEl} className={`hud-score ${counting ? (dropping ? "dropping" : "counting") : ""}`}>
+          <span className={`hud-score ${counting ? (dropping ? "dropping" : "counting") : ""}`}>
             {sa.shown}
           </span>
           <span className="hud-label">points</span>
         </div>
         <div className="hud hud-mid">
-          <span className="hud-round">
-            Round {Math.min(roundIdx + 1, content.rounds.length)} of {content.rounds.length}
-          </span>
+          {callout ? (
+            <span key={callout.id} className="hud-callout" role="status">
+              {callout.text}
+            </span>
+          ) : (
+            <span className="hud-round">
+              Round {Math.min(roundIdx + 1, content.rounds.length)} of {content.rounds.length}
+            </span>
+          )}
           <span className="hud-streak-slot">
             {st.multiplier > 1 && (
               <span key={st.multiplier} className={`hud-streak ${st.multiplier >= settings.streak_max ? "maxed" : ""}`}>
@@ -386,43 +368,6 @@ export default function Game(props: Props) {
       <div className="timer">
         <div className={`timer-fill ${warn ? "warn" : ""} ${warn && settings.timer_warning_pulse ? "pulse" : ""}`} style={{ transform: `scaleX(${frac})` }} />
       </div>
-
-      <div className="board">
-      <div className={`grid ${roundEnd ? "resting" : ""}`} style={{ gridTemplateColumns: `repeat(${content.cols}, minmax(0, 1fr))` }}>
-        {st.slots.map((x, i) => {
-          const w = x.wordId !== null ? g.byId.get(x.wordId) : null;
-          const pop = popups.filter((p) => p.slot === i);
-          return (
-            <button
-              key={i}
-              ref={(el) => {
-                tileEls.current[i] = el;
-              }}
-              className={`tile ${x.state}`}
-              style={{ opacity: tileOpacity(g, x) }}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                onTap(i);
-              }}
-              disabled={x.state !== "live"}
-              aria-label={w?.text ?? "empty"}
-            >
-              {w && <FitWord text={w.text} />}
-              {pop.map((p) => (
-                <span key={p.id} className={`popup ${p.kind}`}>
-                  {p.text}
-                </span>
-              ))}
-            </button>
-          );
-        })}
-      </div>
-      {callout && (
-        <div key={callout.id} className="callout" aria-hidden="true">
-          <span className="callout-text">{callout.text}</span>
-          <span className="callout-sub">{callout.sub}</span>
-        </div>
-      )}
       {confetti && (
         <div key={confetti.id} className="confetti" aria-hidden="true">
           {confetti.pieces.map((p, i) => (
@@ -442,6 +387,35 @@ export default function Game(props: Props) {
           ))}
         </div>
       )}
+      </div>
+
+      <div className="board">
+      <div className={`grid ${roundEnd ? "resting" : ""}`} style={{ gridTemplateColumns: `repeat(${content.cols}, minmax(0, 1fr))` }}>
+        {st.slots.map((x, i) => {
+          const w = x.wordId !== null ? g.byId.get(x.wordId) : null;
+          const pop = popups.filter((p) => p.slot === i);
+          return (
+            <button
+              key={i}
+              className={`tile ${x.state}`}
+              style={{ opacity: tileOpacity(g, x) }}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onTap(i);
+              }}
+              disabled={x.state !== "live"}
+              aria-label={w?.text ?? "empty"}
+            >
+              {w && <FitWord text={w.text} />}
+              {pop.map((p) => (
+                <span key={p.id} className={`popup ${p.kind}`}>
+                  {p.text}
+                </span>
+              ))}
+            </button>
+          );
+        })}
+      </div>
       {roundEnd && (
         <div className="round-card" aria-live="polite">
           <div className={`round-result ${roundEnd.cleared ? "cleared" : ""}`}>
@@ -457,16 +431,6 @@ export default function Game(props: Props) {
         </div>
       )}
       </div>
-      {flies.map((f) => (
-        <span
-          key={f.id}
-          className="fly"
-          aria-hidden="true"
-          style={{ left: f.x, top: f.y, "--dx": `${f.dx}px`, "--dy": `${f.dy}px` } as React.CSSProperties}
-        >
-          {f.text}
-        </span>
-      ))}
       {props.admin && <p className="admin-note">Admin playtest: not ranked.</p>}
     </div>
   );
@@ -474,8 +438,8 @@ export default function Game(props: Props) {
 
 function makeConfetti(n: number): Confetti["pieces"] {
   return Array.from({ length: n }, () => {
-    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.1;
-    const speed = 140 + Math.random() * 200;
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.4;
+    const speed = 60 + Math.random() * 140;
     return {
       x: Math.cos(angle) * speed,
       y: Math.sin(angle) * speed,

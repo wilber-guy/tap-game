@@ -88,17 +88,19 @@ Each puzzle has an ordered list of categories, one per round, and each round run
 
 ## Sound and feedback
 
-Every tap and milestone gets a small reward. Sounds are synthesized in the browser (no audio files), start after the player's first tap, and follow the phone's silent switch.
+Every tap and milestone gets a small reward. Rule: nothing ever pops up over the cards while a round is being played. Celebrations live in the top bar and as a glow around the edge of the screen.
 
-- **Correct tap.** A soft pop whose pitch climbs a pentatonic scale with the streak (two octaves, then it holds). The tile's points fly from the tile into the score, and the score counts up over `score_countup_ms`.
+Sounds are synthesized in the browser (no audio files) and start on the player's first tap. On iPhone they play even with the ringer switch on silent, like a game app; the in-game mute button silences them.
+
+- **Correct tap.** A soft pop whose pitch climbs a pentatonic scale with the streak (two octaves, then it holds). The points float up from the tapped tile, and the score counts up over `score_countup_ms`.
 - **Wrong tap.** A dull thud, a 30 ms vibration (Android only), and the score counts down in red.
-- **Streak call-outs.** The multiplier bumps on every rise. Every `streak_callout_every` correct taps in a row (default 5), and when the multiplier reaches `streak_max`, a "5 in a row! x1.5" call-out punches in over the board with a sparkle sound.
+- **Streak call-outs.** The multiplier bumps on every rise. Every `streak_callout_every` correct taps in a row (default 5), and when the multiplier reaches `streak_max`, a "5 in a row!" call-out briefly replaces the round line in the top bar, the screen edge glows gold, and a sparkle sound plays.
 - **Streak break.** Losing a streak of at least `streak_break_min` taps (default 3) cracks the multiplier in two with a falling sound.
-- **Round clear.** A chime and a confetti burst (`confetti_pieces`) over the green result card.
+- **Round clear.** A chime, a green glow around the screen edge, and a confetti burst (`confetti_pieces`) in the top bar.
 - **Last seconds.** While the bar is red, a tick that quickens from once a second to about four times a second (`warning_ticks`).
 - **Mute.** A speaker button on the play screen and the start card. The choice is remembered on the device. `sound_volume` sets the overall level.
 
-Players who ask their device for reduced motion get no confetti, flying points or cracking multiplier.
+Players who ask their device for reduced motion get no confetti or cracking multiplier.
 
 ## Scoring
 
