@@ -58,6 +58,14 @@ export default async function PuzzlePage({ params }: { params: Promise<{ id: str
           <span>{p.targetDate ? `Made for ${formatDay(p.targetDate, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}` : "No date"}</span>
           <span className="muted">· {p.source}</span>
         </div>
+        <ol className="cat-chips">
+          {p.content.rounds.map((r, i) => (
+            <li key={i}>
+              <span>{i + 1}</span>
+              {r.category || "Untitled"}
+            </li>
+          ))}
+        </ol>
         <p style={{ margin: 0 }}>
           {days.length ? (
             <>
