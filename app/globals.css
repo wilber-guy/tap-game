@@ -1476,97 +1476,28 @@ code {
 }
 
 /* ---------- Tap feedback ---------- */
+/* Rule: nothing pops up over the cards mid-round. Celebrations live in the
+   top bar and around the edge of the screen. */
 
-.fly {
-  position: fixed;
-  z-index: 20;
-  pointer-events: none;
-  font-weight: 800;
-  font-size: 18px;
-  color: var(--good);
-  -webkit-text-stroke: 3px #fff;
-  paint-order: stroke fill;
-  white-space: nowrap;
-  transform: translate(-50%, -50%);
-  animation: fly 520ms cubic-bezier(0.5, 0, 0.75, 0.4) forwards;
-}
-@keyframes fly {
-  0% {
-    transform: translate(-50%, -50%) scale(1);
-  }
-  20% {
-    transform: translate(-50%, calc(-50% - 14px)) scale(1.25);
-  }
-  100% {
-    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.55);
-    opacity: 0.4;
-  }
-}
-
-.callout {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 30%;
+.play-head {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  pointer-events: none;
-  z-index: 5;
-  animation: callout 1100ms ease-out forwards;
-}
-.callout-text {
-  font-size: clamp(30px, 10vw, 44px);
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  color: var(--accent);
-  -webkit-text-stroke: 6px var(--ink);
-  paint-order: stroke fill;
-  transform: rotate(-4deg);
-}
-.callout-sub {
-  font-size: 26px;
-  font-weight: 900;
-  color: #fff;
-  background: var(--good);
-  border-radius: 999px;
-  padding: 0 14px;
-  margin-top: 2px;
-  box-shadow: 0 3px 0 #155c2a;
-}
-@keyframes callout {
-  0% {
-    transform: scale(0.3);
-    opacity: 0;
-  }
-  18% {
-    transform: scale(1.18);
-    opacity: 1;
-  }
-  30% {
-    transform: scale(1);
-  }
-  75% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-30px) scale(0.95);
-    opacity: 0;
-  }
+  gap: 8px;
 }
 
+/* Round-clear confetti stays in the top bar. */
 .confetti {
   position: absolute;
-  left: 50%;
-  top: 40%;
-  width: 0;
-  height: 0;
+  inset: -10px -10px 0;
+  overflow: hidden;
   pointer-events: none;
   z-index: 4;
 }
 .confetti span {
   position: absolute;
+  left: 50%;
+  top: 62%;
   width: var(--w);
   height: calc(var(--w) * 0.5);
   border-radius: 2px;
@@ -1583,18 +1514,72 @@ code {
     opacity: 1;
   }
   100% {
-    transform: translate(var(--x), calc(var(--y) + 320px)) rotate(var(--r));
+    transform: translate(var(--x), calc(var(--y) + 200px)) rotate(var(--r));
+    opacity: 0;
+  }
+}
+
+/* Streak call-out: briefly replaces the round line in the top bar. */
+.hud-callout {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--accent-edge);
+  white-space: nowrap;
+  animation: hud-callout 1100ms ease-out forwards;
+}
+@keyframes hud-callout {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  20% {
+    transform: scale(1.35);
+    opacity: 1;
+  }
+  35% {
+    transform: scale(1);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* A glow around the edge of the screen for streaks and round clears. */
+.edge-glow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 30;
+  opacity: 0;
+  animation: edge-glow 1100ms ease-out forwards;
+}
+.edge-glow.streak {
+  box-shadow: inset 0 0 0 5px var(--accent), inset 0 0 18px 6px rgba(255, 197, 61, 0.55);
+}
+.edge-glow.clear {
+  box-shadow: inset 0 0 0 5px var(--good), inset 0 0 18px 6px rgba(35, 128, 61, 0.5);
+}
+@keyframes edge-glow {
+  15% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
     opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .confetti,
-  .fly,
   .hud-break {
     display: none;
   }
-  .callout,
+  .hud-callout,
   .hud-streak {
     animation: none;
   }
