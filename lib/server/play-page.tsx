@@ -1,8 +1,9 @@
 import "server-only";
 import Game from "@/components/Game";
 import PasswordCard from "@/components/PasswordCard";
+import SiteHeader from "@/components/SiteHeader";
 import { isAdmin, playStatus } from "./gate";
-import { puzzleForDay } from "./puzzles";
+import { availablePuzzles, puzzleForDay } from "./puzzles";
 import { getSettings } from "./settings";
 import { formatDay, todayET } from "../time";
 
@@ -16,8 +17,11 @@ export async function PlayPage({ day, path }: { day: string; path: string }) {
   if (day > today && !site.open_puzzles && !admin) return <Message title="Not yet" body="That puzzle isn't out yet. Come back on its day." />;
   const p = await puzzleForDay(day);
   if (!p) return <Message title="No puzzle" body={`There is no puzzle for ${formatDay(day)}.`} />;
+  // Number by first run, counting future dates too so a beta tester's early look gets the same number.
+  const number = (await availablePuzzles(true)).find((x) => x.puzzleId === p.id)?.number ?? null;
   return (
     <Game
+      number={number}
       puzzleId={p.id}
       day={day}
       dayLabel={formatDay(day, { weekday: "long", month: "long", day: "numeric" })}
@@ -31,13 +35,16 @@ export async function PlayPage({ day, path }: { day: string; path: string }) {
 
 export function Message({ title, body }: { title: string; body: string }) {
   return (
-    <div className="card-screen">
-      <div className="card">
-        <h1 className="title">{title}</h1>
-        <p>{body}</p>
-        <a className="quiet-link" href="/">Today&apos;s puzzle</a>
-        <a className="quiet-link" href="/archive">Past puzzles</a>
+    <>
+      <SiteHeader />
+      <div className="card-screen">
+        <div className="card">
+          <h1 className="title">{title}</h1>
+          <p>{body}</p>
+          <a className="primary as-button" href="/">Today&apos;s puzzle</a>
+          <a className="quiet-link" href="/puzzles">All puzzles</a>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

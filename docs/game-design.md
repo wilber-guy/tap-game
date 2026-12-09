@@ -73,7 +73,9 @@ Each puzzle has an ordered list of categories, one per round, and each round run
 
 ### Daily puzzle
 
-- There is one puzzle per calendar date. Today's puzzle is featured, and earlier dates stay playable from an archive.
+- There is one puzzle per calendar date. Today's puzzle is what a player sees when they open the game.
+- Every puzzle that has come out stays playable from the All puzzles list. The list shows no dates: puzzles are numbered in the order they first ran (Puzzle 1, 2, 3...), a puzzle that ran on more than one date appears once, and future puzzles stay hidden (beta testers with `open_puzzles` on see them marked Coming). Each row shows whether this device has played it and the score.
+- Every player screen except the board carries a header with the logo (home to today's puzzle), Today and All puzzles. The name and placeholder logo live in `lib/brand.ts`.
 - A puzzle has `rounds_per_puzzle` rounds (default 4), set when it is created. A round may carry its own duration, so a hard category can get more time.
 - Every date always has a puzzle. See Puzzle pipeline for how puzzles are made and what happens when none was approved.
 
@@ -112,9 +114,9 @@ The end screen shows the final score, rounds played out of the puzzle's total, c
 
 ### Plays and leaderboard
 
-- Each puzzle has its own leaderboard. A player's first play of a puzzle is the one that counts, whether played on its date or later from the archive.
+- Each puzzle has its own leaderboard. A player's first play of a puzzle is the one that counts, whether played on its date or later from the All puzzles list.
 - Later plays of the same puzzle are practice and are not ranked.
-- Archive puzzles keep their grid, rounds and words, and use the current gameplay settings for timing, points and the accept threshold.
+- Older puzzles keep their grid, rounds and words, and use the current gameplay settings for timing, points and the accept threshold.
 
 ## Data model
 
@@ -160,7 +162,7 @@ An AI puzzle creator drafts each day's puzzle from the current admin settings, a
 
 **Statuses.** Draft: not reviewed, never runs on its own. Accepted: reviewed, passes every check, and is in the pool. Scheduled: accepted and on the schedule for today or a later date; once its last date has passed it is accepted again.
 
-**Fallback.** If a date arrives with nothing scheduled, an accepted puzzle fills it. With `fallback_order` at its default (`unrun_first`): an accepted puzzle that has never run (one made for that date first, then the oldest), else the accepted puzzle that ran longest ago. `rerun_first` reverses the two. Drafts never run on their own, so keep some accepted puzzles in the pool; the Schedule tab warns when there are none.
+**Fallback.** If today has nothing scheduled, an accepted puzzle fills it when the first player arrives. Past dates that nobody opened stay empty. With `fallback_order` at its default (`unrun_first`): an accepted puzzle that has never run (one made for that date first, then the oldest), else the accepted puzzle that ran longest ago. `rerun_first` reverses the two. Drafts never run on their own, so keep some accepted puzzles in the pool; the Schedule tab warns when there are none.
 
 ## Tunable variables (admin panel)
 

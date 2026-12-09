@@ -36,8 +36,8 @@ export default function Leaderboard({ puzzleId, refreshKey = 0 }: { puzzleId: nu
       ) : (
         <>
           <ol>
-            {data.top.map((r) => (
-              <li key={r.rank} className={r.you ? "you" : ""}>
+            {data.top.map((r, i) => (
+              <li key={i} className={r.you ? "you" : ""}>
                 <span className="lb-rank">{r.rank}</span>
                 <span className="lb-name">{r.name}{r.you ? " (you)" : ""}</span>
                 <span className="lb-score">{r.score}</span>

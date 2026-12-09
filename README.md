@@ -9,10 +9,11 @@ One Next.js 16 app (App Router, TypeScript) on Vercel, Neon Postgres through Dri
 | Path | What it is |
 | --- | --- |
 | `lib/game/engine.ts` | The rules engine. Pure and deterministic: fixed 16 ms ticks, so a tap log replays to the same score. Tested in `engine.test.ts`. |
+| `lib/brand.ts` | The game's name and placeholder logo mark, so a rename is one edit. |
 | `lib/settings-defs.ts` | Every tunable from the design doc (25 gameplay, 10 creation) with defaults, ranges and cross-checks. |
 | `lib/puzzles/` | Layout (seeded starting board, deck order, lifespan spread), validation (arguable words, match counts, bot simulations in both refill modes), and the hand-written seed puzzles. |
 | `lib/server/` | Database-backed modules: settings, gates, puzzles and the daily fallback, AI drafting with the cost ledger, admin queries. |
-| `app/` | `/` today's puzzle, `/day/<date>`, `/archive`, `/admin/**`, `/api/play`, `/api/leaderboard`, `/api/jobs`. |
+| `app/` | `/` today's puzzle, `/day/<date>`, `/puzzles` (all puzzles, numbered, no dates; `/archive` redirects here), `/admin/**`, `/api/play`, `/api/leaderboard`, `/api/jobs`. |
 | `scripts/migrate.ts` | Runs before every Vercel build: applies migrations (with a production guard against destructive SQL) and seeds the test puzzles into an empty database. |
 
 ## How a game is checked
@@ -23,7 +24,7 @@ Taps are judged in the browser so they feel instant (each puzzle ships its fit s
 
 - A puzzle stores its whole content in `puzzles.content` (grid size, rounds, words with a fit per round, starting board, deck).
 - Statuses: draft (not reviewed), accepted (reviewed, in the pool), scheduled (on a date from today on; goes back to accepted once its dates pass). `schedule` maps dates to puzzles.
-- When a date's first player arrives and nothing is scheduled, an accepted puzzle fills it (`lib/puzzles/fallback.ts`): by default one that has never run, else the one that ran longest ago. Drafts never run on their own.
+- When today's first player arrives and nothing is scheduled, an accepted puzzle fills it (`lib/puzzles/fallback.ts`): by default one that has never run, else the one that ran longest ago. Drafts never run on their own.
 - Admin tabs: Puzzles (every puzzle, with filters and search), Schedule (calendar plus the accepted and scheduled pool), Create (AI drafts and hand-made puzzles).
 - AI drafts run in the background after the admin presses Draft (Next.js `after()`), with progress in `jobs` and every paid call in `usage_ledger`.
 
